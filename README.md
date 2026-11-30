@@ -4,9 +4,24 @@ description: Portfólio de Marcio Felix (FelixBR) redesenhado em Solarized Light
 tags: [project, portfolio, frontend]
 ---
 
-# app_portifolio — FelixBR · Solarized Light (Direção A "Ficha Técnica")
+# app_portifolio — FelixBR · Solarized Light
 
-Redesenho do portfólio atual (`../Portifiloio`) seguindo o briefing "Solarized Light": **mesmo conteúdo, idioma e fontes**, outra cor e outro formato. Documento técnico em papel creme, régua visível, números de seção, laranja só para ação.
+> Direção A "Ficha Técnica": documento técnico em papel creme, régua visível, números de seção, laranja só para ação.
+
+Redesenho do portfólio atual (`../Portifiloio`) seguindo o briefing **"Solarized Light"**: mesmo conteúdo, idioma e fontes — outra cor e outro formato.
+
+**Stack:** Vite · GSAP · Lenis · HTML/CSS/JS puro (sem framework). Página única, pt-BR.
+
+## Sumário
+
+- [Rodar](#rodar)
+- [Estrutura](#estrutura)
+- [Como funciona](#como-funciona)
+  - [Responsividade](#responsividade)
+  - [Cor e temas](#cor-e-temas)
+- [Onde o resultado difere do briefing](#onde-o-resultado-difere-do-briefing-e-por-quê)
+- [Antes de publicar](#antes-de-publicar)
+- [Verificado](#verificado-build-de-produção-edge)
 
 ## Rodar
 
@@ -21,22 +36,36 @@ npm run check          # contraste + build + orçamento
 ## Estrutura
 
 ```
-index.html            conteúdo estático (pt-BR) + sprite SVG (logo e ícones)
-src/main.js           orquestra a ordem dos ScrollTriggers
-src/styles/           tokens → base → chrome (nav, preloader…) → sections → contexts (alto contraste e impressão)
-src/js/               um módulo por efeito (preloader, scroll, hero, marquee, work, …)
-public/videos/        vídeo do Orto Clinic (1280×720 · 37 s · 2,3 MB) + pôster WebP
+index.html                          conteúdo estático (pt-BR) + sprite SVG (logo e ícones)
+src/main.js                         orquestra a ordem dos ScrollTriggers
+src/styles/                         tokens → base → chrome (nav, preloader…) → sections → contexts (alto contraste e impressão)
+src/js/                             um módulo por efeito (preloader, scroll, hero, marquee, work, …)
+public/videos/                      vídeo do Orto Clinic (1280×720 · 37 s · 2,3 MB) + pôster WebP
 public/curriculo-marcio-felix.pdf   currículo v2.1, baixável no Contato (relativo: funciona em subpasta)
-public/work/          capturas (JPG 1440×810) dos outros 3 projetos de Trabalhos
-public/og.png · favicon.svg · favicon-32.png · apple-touch-icon.png   identidade própria (não vêm de CDN de terceiros)
-media-src/            matriz do vídeo em 1920×1080 (fora do build: não é publicada)
-scripts/              check-contrast.mjs · check-budget.mjs
-scripts/brand/og.html fonte da imagem de compartilhamento (public/og.png)
+public/work/                        capturas (JPG 1440×810) dos outros 3 projetos de Trabalhos
+public/og.png · favicon.svg · …     identidade própria (não vêm de CDN de terceiros)
+media-src/                          matriz do vídeo em 1920×1080 (fora do build: não é publicada)
+scripts/                            check-contrast.mjs · check-budget.mjs
+scripts/brand/og.html               fonte da imagem de compartilhamento (public/og.png)
 ```
 
-Breakpoints: todos em **rem** (`62rem` = 992px, `47.9375rem` = 767px, `29.9375rem` = 479px…), tanto no CSS quanto em `matchMedia`. Na fonte padrão de 16px nada muda; quem aumenta o tamanho de fonte padrão do navegador passa para o layout mobile mais cedo (a 150%, o desktop só começa em ~1488px). Três decisões usam *container queries*, porque dependem do espaço que o componente tem, não da janela: o CTA do nav some se não couber junto com logo e menu (`17,9rem`), o cabeçalho do acordeão empilha abaixo de `20,4rem`, e o H1 se dimensiona em `cqw`. O menu mobile rola e, em telas baixas (`max-height: 32rem`, celular na horizontal), vira duas colunas. A galeria de Trabalhos começa na borda do container centrado (`--gutter`) e o cartão chega a 80rem em telas grandes.
+## Como funciona
 
-Cor: `src/styles/tokens.css` é a fonte da verdade. Cada seção declara `data-theme="light|mid|dark|accent"` e redefine as variáveis (`--bg --fg --fg-2 --line --focus`); o `<body>` troca de tema por scroll só para o que é fixo (botão do WhatsApp, mistura do cursor, `theme-color`).
+### Responsividade
+
+Breakpoints: todos em **rem** (`62rem` = 992px, `47.9375rem` = 767px, `29.9375rem` = 479px…), tanto no CSS quanto em `matchMedia`. Na fonte padrão de 16px nada muda; quem aumenta o tamanho de fonte padrão do navegador passa para o layout mobile mais cedo (a 150%, o desktop só começa em ~1488px).
+
+Três decisões usam *container queries*, porque dependem do espaço que o componente tem, não da janela:
+
+- o CTA do nav some se não couber junto com logo e menu (`17,9rem`);
+- o cabeçalho do acordeão empilha abaixo de `20,4rem`;
+- o H1 se dimensiona em `cqw`.
+
+O menu mobile rola e, em telas baixas (`max-height: 32rem`, celular na horizontal), vira duas colunas. A galeria de Trabalhos começa na borda do container centrado (`--gutter`) e o cartão chega a 80rem em telas grandes.
+
+### Cor e temas
+
+`src/styles/tokens.css` é a fonte da verdade. Cada seção declara `data-theme="light|mid|dark|accent"` e redefine as variáveis (`--bg --fg --fg-2 --line --focus`); o `<body>` troca de tema por scroll só para o que é fixo (botão do WhatsApp, mistura do cursor, `theme-color`).
 
 ## Onde o resultado difere do briefing (e por quê)
 
@@ -61,13 +90,13 @@ Cor: `src/styles/tokens.css` é a fonte da verdade. Cada seção declara `data-t
 
 ## Verificado (build de produção, Edge)
 
-Lighthouse (2026-11-03, **antes** da otimização de 2026-11-04; refaça): acessibilidade 100 · best practices 100 · SEO 100 · performance 97 (desktop) / 89 (mobile, varia ±3 entre rodadas). Testado em 1280×720 → 1920×1080 e 390×844 (touch), com e sem `prefers-reduced-motion`.
+**Lighthouse** (2026-11-03, *antes* da otimização de 2026-11-04; refaça): acessibilidade 100 · best practices 100 · SEO 100 · performance 97 (desktop) / 89 (mobile, varia ±3 entre rodadas). Testado em 1280×720 → 1920×1080 e 390×844 (touch), com e sem `prefers-reduced-motion`.
 
-Bundle (2026-11-04): JS 171,0 KB (gzip 63,8) · CSS 36,1 KB (`npm run build` confere o orçamento de 250/100 KB).
+**Bundle** (2026-11-04): JS 171,0 KB (gzip 63,8) · CSS 36,1 KB (`npm run build` confere o orçamento de 250/100 KB).
 
-Adaptação (2026-11-04), Chrome headless, 22 contextos: celular em pé (320 a 430), na horizontal (568×320 a 932×430), tablet (768 a 1180, inclusive 1024×768 com touch), desktop (1024×600 a 2560×1440) e fonte padrão do navegador a 150% e 200% (preferência real do Chrome, não `html { font-size }`). Em cada um: nenhum elemento fora da tela, nenhum texto cortado, alvos de toque ≥ 44px, menu alcançável, galeria navegável por teclado. Não testado: Safari/iOS, Firefox, aparelho real, gesto de toque real.
+**Adaptação** (2026-11-04), Chrome headless, 22 contextos: celular em pé (320 a 430), na horizontal (568×320 a 932×430), tablet (768 a 1180, inclusive 1024×768 com touch), desktop (1024×600 a 2560×1440) e fonte padrão do navegador a 150% e 200% (preferência real do Chrome, não `html { font-size }`). Em cada um: nenhum elemento fora da tela, nenhum texto cortado, alvos de toque ≥ 44px, menu alcançável, galeria navegável por teclado. Não testado: Safari/iOS, Firefox, aparelho real, gesto de toque real.
 
-Alto contraste e impressão (2026-11-04), em `src/styles/contexts.css`: o modo de alto contraste (`forced-colors`) apaga fundos, então o sublinhado da seção ativa, as barras de progresso, os pontos dos chips e o quadrado do "Disponível" ganharam substitutos (testado com o tema de contraste preto do Chrome). Na impressão, tintas da marca sobre papel em todas as seções (as escuras e o laranja do contato dependiam de FUNDO, que a impressora descarta: o e-mail e o currículo saíam quase invisíveis), sem nav/botão flutuante repetidos em cada página, galeria em grade de 2 colunas com o endereço de cada projeto, serviços todos abertos, redes como lista de endereços e números/títulos já no estado final mesmo sem rolar a página (`beforeprint` em `main.js`). Conferido em A4 pelo visualizador de PDF do Chrome, imprimindo logo após carregar e depois de rolar tudo. Não testado: impressora física, Firefox/Safari, o tema de contraste branco do Windows.
+**Alto contraste e impressão** (2026-11-04), em `src/styles/contexts.css`: o modo de alto contraste (`forced-colors`) apaga fundos, então o sublinhado da seção ativa, as barras de progresso, os pontos dos chips e o quadrado do "Disponível" ganharam substitutos (testado com o tema de contraste preto do Chrome). Na impressão, tintas da marca sobre papel em todas as seções (as escuras e o laranja do contato dependiam de FUNDO, que a impressora descarta: o e-mail e o currículo saíam quase invisíveis), sem nav/botão flutuante repetidos em cada página, galeria em grade de 2 colunas com o endereço de cada projeto, serviços todos abertos, redes como lista de endereços e números/títulos já no estado final mesmo sem rolar a página (`beforeprint` em `main.js`). Conferido em A4 pelo visualizador de PDF do Chrome, imprimindo logo após carregar e depois de rolar tudo. Não testado: impressora física, Firefox/Safari, o tema de contraste branco do Windows.
 
 ### Desempenho: medido antes e depois (2026-11-04)
 
