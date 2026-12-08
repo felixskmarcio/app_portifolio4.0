@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#FDF6E3" />
+  <title>Vagas — painel privado</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <script type="module" src="/src/vagas/main.js"></script>
+</head>
+<body>
+  <header class="topo">
+    <button type="button" id="sair" class="sair">Sair</button>
+    <h1>Vagas</h1>
+    <p class="sub">Painel privado · acompanhamento de candidaturas</p>
+    <output id="aviso" class="aviso" role="status" aria-live="polite"></output>
+  </header>
+
+  <main class="wrap">
+    <!-- Indicadores -->
+    <section aria-labelledby="h-indicadores" class="bloco">
+      <h2 id="h-indicadores">Indicadores</h2>
+      <div id="kpis" class="kpis"></div>
+      <div class="graficos">
+        <figure class="grafico"><figcaption>Funil por status</figcaption><div id="g-funil" class="barras"></div></figure>
+        <figure class="grafico"><figcaption>Por nicho</figcaption><div id="g-nicho" class="barras"></div></figure>
+        <figure class="grafico"><figcaption>Por fonte</figcaption><div id="g-fonte" class="barras"></div></figure>
+        <figure class="grafico"><figcaption>Top empresas</figcaption><div id="g-empresas" class="barras"></div></figure>
+      </div>
+    </section>
+
+    <!-- Filtros -->
+    <search class="bloco">
+      <form id="filtros" aria-labelledby="h-filtros">
+        <h2 id="h-filtros" class="sr-only">Filtros</h2>
+        <div class="campo">
+          <label for="f-q">Buscar (título ou empresa)</label>
+          <input type="search" id="f-q" name="q" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" />
+        </div>
+        <div class="campo">
+          <label for="f-status">Status</label>
+          <select id="f-status" name="status"></select>
+        </div>
+        <div class="campo">
+          <label for="f-nicho">Nicho</label>
+          <select id="f-nicho" name="nicho"></select>
+        </div>
+        <div class="campo">
+          <label for="f-de">Recebida de</label>
+          <input type="date" id="f-de" name="de" />
+        </div>
+        <div class="campo">
+          <label for="f-ate">até</label>
+          <input type="date" id="f-ate" name="ate" />
+        </div>
+        <div class="campo acoes">
+          <button type="submit">Filtrar</button>
+          <button type="button" id="limpar">Limpar</button>
+        </div>
+      </form>
+    </search>
+
+    <!-- Lista -->
+    <section aria-labelledby="h-lista" class="bloco">
+      <h2 id="h-lista">Vagas <span id="contagem" class="contagem"></span></h2>
+      <div tabindex="0" role="region" aria-labelledby="h-lista" class="tabela-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Vaga</th>
+              <th scope="col">Nicho</th>
+              <th scope="col">Fonte</th>
+              <th scope="col">Recebida</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="linhas"></tbody>
+        </table>
+      </div>
+      <nav id="paginacao" class="paginacao" aria-label="Paginação"></nav>
+    </section>
+  </main>
+</body>
+</html>

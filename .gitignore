@@ -3,3 +3,8 @@ dist/
 *.log
 .DS_Store
 .vite/
+
+# Cloudflare / dashboard de vagas (dados pessoais e segredos — nunca commitar)
+.dev.vars
+.wrangler/
+vagas-*.sql

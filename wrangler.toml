@@ -1,0 +1,19 @@
+# Configuracao do Cloudflare Pages para o portfolio.
+# Nenhum segredo aqui: database_id, AUD e team domain NAO sao secretos.
+# Tokens e variaveis do Access ficam no painel Pages -> Settings -> Variables.
+
+name = "portfolio-felix"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+# Binding do banco D1 do dashboard de vagas.
+# `binding = "DB"` e o nome usado no codigo das Functions (env.DB).
+# database_id nao e segredo. Banco criado em 2026-12-08.
+[[d1_databases]]
+binding = "DB"
+database_name = "portfolio-vagas"
+database_id = "c106500a-7e90-45fd-b79c-6573c994669f"
+
+# Auth propria (login/senha no D1). O SESSION_SECRET NAO fica aqui — e segredo:
+#   - producao: npx wrangler pages secret put SESSION_SECRET --project-name portfolio-felix
+#   - local:    .dev.vars (gitignored)

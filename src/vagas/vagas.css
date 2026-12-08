@@ -1,0 +1,201 @@
+/* Dashboard de vagas — reaproveita os tokens Solarized (src/styles/tokens.css).
+   Importado depois de tokens.css em main.js, entao as variaveis ja existem. */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { color-scheme: light; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans, system-ui, sans-serif);
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+.sr-only {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  overflow: hidden; white-space: nowrap;
+}
+
+.topo {
+  position: relative;
+  padding: var(--pad, 1.5rem);
+  border-block-end: 2px solid var(--line-strong);
+  background: var(--sol-base2);
+}
+.sair {
+  position: absolute;
+  inset-block-start: var(--pad, 1.5rem);
+  inset-inline-end: var(--pad, 1.5rem);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.5rem 0.9rem;
+  min-block-size: 40px;
+  border: 1px solid var(--line-strong);
+  background: var(--sol-base3);
+  color: var(--fg-strong);
+  cursor: pointer;
+}
+.sair:hover { filter: brightness(0.96); }
+.topo h1 {
+  margin: 0;
+  font-family: var(--font-mono, monospace);
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  color: var(--fg-strong);
+}
+.topo .sub { margin: 0.25rem 0 0; color: var(--fg-2); font-size: 0.95rem; }
+.aviso { display: block; min-height: 1.2em; margin-block-start: 0.5rem; font-size: 0.9rem; color: var(--sol-orange-ink); }
+
+.wrap {
+  max-inline-size: var(--maxw, 80rem);
+  margin-inline: auto;
+  padding: var(--pad, 1.5rem);
+  display: grid;
+  gap: 2.5rem;
+}
+
+.bloco > h2 {
+  margin: 0 0 1rem;
+  font-family: var(--font-mono, monospace);
+  font-size: 1.1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-strong);
+}
+.contagem { font-weight: 400; color: var(--fg-3); text-transform: none; letter-spacing: 0; }
+
+/* --- KPIs --------------------------------------------------------------- */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  margin-block-end: 2rem;
+}
+.kpi {
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-hard);
+  background: var(--sol-base3);
+  padding: 1rem;
+}
+.kpi .valor {
+  font-family: var(--font-mono, monospace);
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--fg-strong);
+  line-height: 1.1;
+}
+.kpi .rotulo { font-size: 0.8rem; color: var(--fg-2); margin-block-start: 0.35rem; }
+
+/* --- Graficos de barra -------------------------------------------------- */
+.graficos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.5rem;
+}
+.grafico { margin: 0; }
+.grafico figcaption {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--fg-2);
+  margin-block-end: 0.75rem;
+  padding-block-end: 0.35rem;
+  border-block-end: 1px solid var(--line);
+}
+.barras { display: grid; gap: 0.5rem; }
+.barra { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 0.75rem; align-items: center; font-size: 0.85rem; }
+.barra .nome { color: var(--fg); }
+.barra .num { font-family: var(--font-mono, monospace); color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.barra .trilho {
+  grid-column: 1 / -1;
+  block-size: 0.5rem;
+  background: var(--sol-base2);
+  border: 1px solid var(--line);
+}
+.barra .preenche { block-size: 100%; background: var(--sol-blue); min-inline-size: 2px; }
+
+/* --- Filtros ------------------------------------------------------------ */
+#filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+.campo { display: flex; flex-direction: column; gap: 0.3rem; }
+.campo label { font-size: 0.8rem; color: var(--fg-2); font-weight: 600; }
+.campo input, .campo select {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  padding: 0.6rem 0.65rem;
+  min-block-size: 44px;
+  border: 1px solid var(--line-strong);
+  background: var(--sol-base3);
+  color: var(--fg);
+  border-radius: 0;
+}
+.campo.acoes { flex-direction: row; gap: 0.5rem; }
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6rem 1.1rem;
+  min-block-size: 44px;
+  border: 1px solid var(--line-strong);
+  background: var(--sol-base3);
+  color: var(--fg-strong);
+  cursor: pointer;
+  border-radius: 0;
+}
+button[type="submit"] { background: var(--sol-orange-ink); color: var(--sol-base3); border-color: var(--sol-orange-ink); }
+button:hover { filter: brightness(0.96); }
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* --- Tabela ------------------------------------------------------------- */
+.tabela-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(640px, 75vh);
+  border: 1px solid var(--line-strong);
+  container-type: inline-size;
+}
+table { inline-size: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.9rem; }
+thead { position: sticky; inset-block-start: 0; z-index: 1; }
+th, td { text-align: start; padding: 0.6rem 0.75rem; border-block-end: 1px solid var(--line); vertical-align: top; }
+thead th { background: var(--sol-base2); color: var(--fg-strong); border-block-end: 2px solid var(--line-strong); white-space: nowrap; }
+tbody tr:hover { background: var(--sol-base2); }
+td .empresa { color: var(--fg-2); font-size: 0.82rem; }
+td a { color: var(--sol-blue); text-decoration: underline; text-underline-offset: 2px; }
+.nicho-tag { font-family: var(--font-mono, monospace); font-size: 0.78rem; color: var(--fg-2); }
+td select { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.4rem; min-block-size: 38px; border: 1px solid var(--line-strong); background: var(--sol-base3); color: var(--fg); }
+
+/* Stacked no mobile (container query sobre a largura da tabela) */
+@container (width < 640px) {
+  table, thead, tbody, tr, th, td { display: block; }
+  thead { display: none; }
+  tbody tr { margin-block-end: 1rem; border: 1px solid var(--line-strong); }
+  tbody tr:hover { background: transparent; }
+  td { border-block-end: 1px solid var(--line); padding-inline-start: 40%; position: relative; }
+  td::before {
+    content: attr(data-rotulo);
+    position: absolute;
+    inset-inline-start: 0.75rem;
+    inline-size: 35%;
+    font-weight: 600;
+    color: var(--fg-2);
+    font-size: 0.78rem;
+  }
+}
+
+.paginacao { display: flex; gap: 0.5rem; align-items: center; justify-content: center; margin-block-start: 1rem; flex-wrap: wrap; }
+.paginacao span { color: var(--fg-2); font-size: 0.9rem; }
+
+.vazio { padding: 2rem; text-align: center; color: var(--fg-3); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .preenche { transition: inline-size 0.3s var(--ease-out-quart, ease); }
+}
