@@ -267,32 +267,92 @@ html.motion-paused .particle {
   }
 }
 
-/* ---------- Menu mobile: tela cheia base03 ------------------------------ */
+/* ---------- Menu mobile: <dialog> modal em tela cheia (base03) ----------- */
 .menu {
+  /* reset dos estilos de UA do <dialog> (centralizado, com borda e teto de tamanho) */
   position: fixed;
   inset: 0;
-  z-index: 90;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
   padding: calc(var(--nav-h) + 2rem) var(--pad) 2rem;
   /* o conteúdo pode passar da altura (celular na horizontal, texto grande): rola */
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: contain; /* não encadeia o scroll para a página (guia prevent-page-scroll) */
   background: var(--bg);
   color: var(--fg);
-  visibility: hidden;
+
+  /* estado fechado / destino da SAÍDA: recolhido rumo ao topo */
   clip-path: inset(0 0 100% 0);
-  transition:
-    clip-path 0.7s var(--ease-out-quint),
-    visibility 0s 0.7s;
+  /* anima entrada E saída. display/overlay (discretos) mantêm o <dialog> visível e no
+     top layer durante a saída; allow-discrete fica FORA do atalho, senão navegadores
+     antigos descartam o transition inteiro. */
+  transition-property: clip-path, display, overlay;
+  transition-duration: 0.7s;
+  transition-timing-function: var(--ease-out-quint);
+  transition-behavior: allow-discrete;
 }
-.menu.is-open {
-  visibility: visible;
+/* aberto: layout em coluna (vale também enquanto fecha, p/ não reflow no wipe) */
+.menu[open] {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+/* clip revelado só quando aberto e NÃO fechando ([data-closing] dispara a saída
+   onde falta `overlay`: Safari/Firefox) */
+.menu[open]:not([data-closing]) {
   clip-path: inset(0 0 0 0);
-  transition:
-    clip-path 0.7s var(--ease-out-quint),
-    visibility 0s 0s;
+}
+/* entrada: parte do estado recolhido (o seletor precisa casar com o de cima) */
+@starting-style {
+  .menu[open]:not([data-closing]) {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+/* o menu é opaco e cobre a tela: o ::backdrop fica transparente (sem escurecer),
+   e vira contêiner de scroll só para conter o gesto (guia prevent-page-scroll) */
+.menu::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    transition-duration: 0.01s;
+  }
+}
+
+/* botão fechar dentro do dialog (o X do cabeçalho fica inerte sob o modal) —
+   posicionado onde o hambúrguer aparece: centrado na altura da barra, à direita */
+.menu__close {
+  position: absolute;
+  top: calc((var(--nav-h) - 2.75rem) / 2);
+  right: var(--pad);
+  z-index: 1;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  color: var(--fg);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.menu__close span {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: calc(1.375rem - 1px); /* centro vertical do alvo de 2,75rem */
+  height: 2px;
+  background: currentColor;
+}
+.menu__close span:nth-child(1) {
+  transform: rotate(45deg);
+}
+.menu__close span:nth-child(2) {
+  transform: rotate(-45deg);
 }
 .menu__links a {
   display: flex;
@@ -337,7 +397,9 @@ html.motion-paused .particle {
   }
 }
 @media (min-width: 62rem) {
-  .menu {
+  /* no desktop o menu some; mira [open] para vencer .menu[open] por especificidade
+     caso a janela cruze o breakpoint com o menu aberto (o JS também o fecha) */
+  .menu[open] {
     display: none;
   }
 }
@@ -406,7 +468,7 @@ body[data-theme="dark"] .wa-cta {
 }
 
 /* menu aberto: o botão flutuante não pode cobrir o CTA do menu */
-html.menu-open .wa-cta {
+html:has(#menu[open]) .wa-cta {
   visibility: hidden;
 }
 

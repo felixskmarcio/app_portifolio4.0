@@ -1,0 +1,32 @@
+# Cabeçalhos HTTP servidos pelo Cloudflare Pages (lê este arquivo da raiz do deploy).
+# O Vite copia public/_headers -> dist/_headers no build.
+#
+# ⚠️ ROLLOUT SEGURO (recomendação Modern Web Guidance): a CSP abaixo está em modo
+#   "Report-Only" — ela NÃO bloqueia nada, só RELATA violações no console do DevTools.
+#   Depois de publicar, abra o site, use tudo (menu, vídeo, scroll, imprimir) e confira
+#   o console. Se não houver violação de CSP, troque o nome do cabeçalho de
+#   "Content-Security-Policy-Report-Only" para "Content-Security-Policy" para ENFORÇAR.
+#
+# A CSP está calibrada para os recursos reais do build:
+#   - script-src 'self'            -> bundle próprio (./assets/*.js)
+#   - 'sha256-...'                 -> script inline de boot no <head> do index.html
+#                                     (adiciona as classes js/is-returning/js-motion).
+#                                     ⚠️ Se você EDITAR esse script inline, recalcule o hash:
+#                                     node -e "const f=require('fs'),c=require('crypto');const m=f.readFileSync('dist/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/);console.log('sha256-'+c.createHash('sha256').update(m[1]).digest('base64'))"
+#   - style-src 'unsafe-inline'    -> estilos inline (style="--x..." dos pontos do logo,
+#                                     o <style> do <noscript> e os estilos que o GSAP aplica).
+#                                     Injeção de CSS é baixo risco; a proteção forte fica no script-src.
+#   - font-src cdn.prod...         -> as 3 fontes PP Telegraf/Fraktion (CDN do Webflow).
+#   - img-src data:                -> um SVG embutido via data: no CSS.
+#   - media-src 'self'             -> vídeo do Orto Clinic.
+#   NÃO ativei require-trusted-types-for: o GSAP (SplitText) escreve em innerHTML e quebraria.
+
+/*
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-KodSDAa/c+8mwFvcClWlbctRZAbLxckqTAcOcUr88NQ=' 'report-sample'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' https://cdn.prod.website-files.com; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), browsing-topics=()
+  # HSTS: ligue só quando tiver certeza de que tudo é HTTPS. Comece com max-age curto e
+  # aumente aos poucos (um max-age longo errado deixa o site inacessível até expirar):
+  # Strict-Transport-Security: max-age=86400

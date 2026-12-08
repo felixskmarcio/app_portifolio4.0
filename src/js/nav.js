@@ -1,5 +1,5 @@
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { $, $$ } from "./util.js";
+import { $, $$, supportsTopLayerExit, closeTopLayer } from "./util.js";
 import { scrollToHash } from "./scroll.js";
 
 // <meta name="theme-color"> acompanha o fundo dominante da seção. As cores vêm dos tokens
@@ -48,57 +48,90 @@ export function initSections() {
   if (first) activate(first);
 }
 
-/** Menu mobile (tela cheia) + âncoras suaves com Lenis. */
+/**
+ * Menu mobile como <dialog> modal + âncoras suaves com Lenis.
+ * O showModal() cuida sozinho de: página inerte, contenção de foco, Esc, gesto
+ * "voltar" no mobile e devolução do foco a quem abriu — por isso não há mais
+ * focus-trap, toggle de `inert`, trava de scroll por classe nem handler de Esc manuais.
+ */
 export function initNav({ lenis }) {
-  const toggle = $(".nav__toggle");
+  const openBtn = $(".nav__toggle");
   const menu = $("#menu");
-  const main = $("#main");
-  const strip = $(".strip");
+  const closeBtn = $(".menu__close", menu);
   const desktopMQ = window.matchMedia("(min-width: 62rem)");
+  // foco a aplicar no destino DEPOIS que o dialog devolve o foco ao botão (navegação)
+  let pendingFocus = null;
 
-  const setMenu = (open) => {
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");
-    menu.classList.toggle("is-open", open);
-    document.documentElement.classList.toggle("menu-open", open);
-    // enquanto aberto, o conteúdo atrás não recebe foco nem leitor de tela
-    main.inert = open;
-    if (strip) strip.inert = open;
-    if (open) {
-      lenis?.stop();
-      $("a", menu)?.focus({ preventScroll: true });
-    } else {
-      lenis?.start();
-    }
+  const open = () => {
+    if (menu.open) return;
+    menu.showModal();
+    openBtn.setAttribute("aria-expanded", "true");
+    lenis?.stop();
+  };
+  // closeTopLayer anima a saída mesmo onde não há `overlay` (Safari/Firefox)
+  const close = () => {
+    if (menu.open && !menu.hasAttribute("data-closing")) closeTopLayer(menu);
   };
 
-  toggle.addEventListener("click", () => setMenu(toggle.getAttribute("aria-expanded") !== "true"));
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && menu.classList.contains("is-open")) {
-      setMenu(false);
-      toggle.focus();
+  openBtn.addEventListener("click", open);
+  closeBtn.addEventListener("click", close);
+
+  // qualquer fechamento (botão, Esc, gesto voltar, close()) religa o Lenis e
+  // sincroniza o aria-expanded; se houver foco pendente (navegação), aplica-o
+  // DEPOIS da devolução nativa de foco ao botão que abriu.
+  menu.addEventListener("close", () => {
+    openBtn.setAttribute("aria-expanded", "false");
+    lenis?.start();
+    if (pendingFocus) {
+      const target = pendingFocus;
+      pendingFocus = null;
+      if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+      target.focus({ preventScroll: true });
     }
   });
-  desktopMQ.addEventListener("change", (e) => e.matches && setMenu(false));
 
-  // âncoras internas
+  // Esc precisa animar a saída também onde falta `overlay` (Safari/Firefox):
+  // intercepta o cancel e fecha pela via animada; onde há suporte, deixa o nativo agir.
+  menu.addEventListener("cancel", (e) => {
+    if (!supportsTopLayerExit() && e.cancelable) {
+      e.preventDefault();
+      close();
+    }
+  });
+
+  // ao chegar no desktop o menu deixa de existir: fecha na hora
+  desktopMQ.addEventListener("change", (e) => {
+    if (e.matches && menu.open) menu.close();
+  });
+
+  // âncoras internas: rola suave com Lenis e fecha o menu
   document.addEventListener("click", (e) => {
     const a = e.target.closest('a[href^="#"]');
     if (!a || a.classList.contains("skip-link")) return;
     const hash = a.getAttribute("href");
     if (hash === "#") return;
 
-    if (menu.classList.contains("is-open")) setMenu(false);
-    if (scrollToHash(lenis, hash)) {
-      e.preventDefault();
-      history.pushState(null, "", hash);
+    const wasOpen = menu.open;
+    // religa o Lenis ANTES de rolar: senão a rolagem não acontece com o menu aberto
+    if (wasOpen) lenis?.start();
+
+    if (!scrollToHash(lenis, hash)) {
+      if (wasOpen) close();
+      return;
+    }
+    e.preventDefault();
+    history.pushState(null, "", hash);
+    const target = document.getElementById(hash.slice(1));
+
+    if (wasOpen) {
+      // o dialog devolve o foco ao botão ao fechar; reaplicamos no destino no evento `close`
+      pendingFocus = target;
+      close();
+    } else if (target) {
       // o preventDefault tira o foco-de-navegação nativo: sem isto o próximo Tab continuava
       // do link clicado em vez de da seção de destino
-      const target = document.getElementById(hash.slice(1));
-      if (target) {
-        if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-        target.focus({ preventScroll: true });
-      }
+      if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+      target.focus({ preventScroll: true });
     }
   });
 }

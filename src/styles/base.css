@@ -70,8 +70,10 @@ html {
   background: var(--sol-base3);
 }
 
-html.menu-open {
-  overflow: hidden; /* trava o scroll nativo (touch) com o menu aberto */
+/* menu aberto: trava o scroll nativo (touch). overscroll-behavior no ::backdrop ainda
+   não é respeitado no iOS Safari; scrollbar-gutter:stable (acima) evita o "pulo" de 15px */
+html:has(#menu[open]) {
+  overflow: hidden;
 }
 
 body {

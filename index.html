@@ -182,10 +182,16 @@
     </div>
   </header>
 
-  <!-- Menu mobile: tela cheia base03, links gigantes em base2 -->
-  <div class="menu" id="menu" data-theme="dark">
+  <!-- Menu mobile: <dialog> modal em tela cheia (base03), links gigantes em base2.
+       Aberto com showModal(): página inerte, foco contido, Esc e gesto "voltar" nativos
+       e foco devolvido ao botão que abriu. O X fica DENTRO do dialog porque o cabeçalho
+       fica inerte sob o modal. -->
+  <dialog class="menu" id="menu" data-theme="dark" aria-label="Menu de navegação">
+    <button class="menu__close" type="button" aria-label="Fechar menu">
+      <span></span><span></span>
+    </button>
     <ul class="menu__links">
-      <li><a href="#work" data-nav-link="work"><span class="idx mono">[01]</span>Trabalhos</a></li>
+      <li><a href="#work" data-nav-link="work" autofocus><span class="idx mono">[01]</span>Trabalhos</a></li>
       <li><a href="#about" data-nav-link="about"><span class="idx mono">[02]</span>Sobre</a></li>
       <li><a href="#services" data-nav-link="services"><span class="idx mono">[03]</span>Serviços</a></li>
       <li><a href="#contact" data-nav-link="contact"><span class="idx mono">[04]</span>Contato</a></li>
@@ -196,7 +202,7 @@
         Agendar call<span class="sr-only"> pelo WhatsApp (abre em nova aba)</span> <svg class="icon" aria-hidden="true"><use href="#i-arrow-ne" /></svg>
       </a>
     </div>
-  </div>
+  </dialog>
 
   <main id="main">
     <!-- ======= HERO (base3) ======= -->
@@ -228,7 +234,7 @@
         <!-- WCAG 2.2.2: a faixa, os vídeos dos cards e os pontos do logo se movem sozinhos por
              mais de 5 s; este botão pausa os três (motion.js). Some com movimento reduzido.
              Fica à ESQUERDA: o botão flutuante do WhatsApp ocupa o canto inferior direito. -->
-        <button class="marquee__pause" type="button" data-motion-toggle aria-label="Pausar animações" title="Pausar animações">
+        <button class="marquee__pause" type="button" data-motion-toggle aria-label="Pausar animações">
           <svg class="icon i-pause" aria-hidden="true"><use href="#i-pause" /></svg>
           <svg class="icon i-play" aria-hidden="true"><use href="#i-play" /></svg>
         </button>

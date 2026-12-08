@@ -27,8 +27,9 @@ export function initMotionToggle() {
     root.classList.toggle("motion-paused", paused);
     const label = paused ? "Retomar animações" : "Pausar animações";
     buttons.forEach((b) => {
+      // só o aria-label (nome acessível); o title nativo duplicava e não funciona
+      // no teclado nem no toque
       b.setAttribute("aria-label", label);
-      b.title = label;
     });
     subscribers.forEach((fn) => fn(paused));
   };
