@@ -18,11 +18,11 @@ const normaliza = (linha) =>
 // ou um título com conteúdo próprio (então é mantido como 1ª linha da seção).
 const REGRAS = [
   { tipo: "beneficios", descarta: true,  re: /^(beneficios|benefits)$/ },
-  { tipo: "beneficios", descarta: false, re: /^(nossos beneficios|o que oferecemos|o que voce recebe|perks|vantagens|what we offer)$/ },
-  { tipo: "requisitos", descarta: true,  re: /^(requisitos( e qualificacoes)?|qualificacoes|requirements|qualifications)$/ },
-  { tipo: "requisitos", descarta: false, re: /^(pre-?requisitos|requisitos (obrigatorios|desejaveis)|diferenciais|o que buscamos|o que esperamos de voce|o que voce precisa ter|what we.?re looking for)$/ },
+  { tipo: "beneficios", descarta: true,  re: /^(nossos beneficios|o que oferecemos|o que voce recebe|perks|vantagens|what we offer|our benefits|how we (do )?make your work\b.*)$/ },
+  { tipo: "requisitos", descarta: true,  re: /^(requisitos( e (qualificacoes|conhecimentos|habilidades|experiencias?))?|qualificacoes|requirements|qualifications|o que buscamos|o que esperamos de voce|o que voce precisa ter|what we(.re| are) looking for|what you(.ll| will)? need|what you bring|who you are)$/ },
+  { tipo: "requisitos", descarta: false, re: /^(pre-?requisitos|requisitos (obrigatorios|desejaveis)|diferenciais?|nice to have)$/ },
   { tipo: "sobre",      descarta: true,  re: /^(sobre (a )?(vaga|oportunidade|posicao)|descricao( da vaga)?|about (the )?(job|role|position)|resumo da vaga)$/ },
-  { tipo: "sobre",      descarta: false, re: /^(responsabilidades|atribuicoes|atividades|o que voce vai fazer|principais atividades|responsibilities)$/ },
+  { tipo: "sobre",      descarta: false, re: /^(responsabilidades|atribuicoes|atividades|o que voce vai fazer|principais atividades|responsibilities|what you(.ll| will) do|your role|key responsibilities)$/ },
 ];
 
 const MAX_TITULO = 60; // frase longa começando com "Requisitos..." não é título

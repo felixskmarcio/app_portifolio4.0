@@ -1,7 +1,7 @@
 // /api/ingest/vagas — canal do servidor (digest) para o dashboard.
 //
 //  POST  recebe vagas e as cadastra/completa.
-//  GET   ?faltando=descricao&limite=N  lista vagas do LinkedIn ainda sem descricao.
+//  GET   ?faltando=descricao&limite=N  lista vagas COM link e sem nenhum texto (sobre/requisitos/beneficios).
 //
 // Fica FORA de /api/vagas/* de propósito: aquela API exige cookie de sessão (humano).
 // Aqui a autenticação é um token Bearer (secret INGEST_TOKEN do Pages) — o dashboard
@@ -17,6 +17,7 @@
 //  - o resto              -> ignora
 import { iguaisSeguro } from "../../_auth.js";
 import { json, bad, descricaoTxt } from "../vagas/_lib.js";
+import { separarSecoes } from "../../../src/vagas/secoes.js"; // o mesmo separador do modal
 
 const FONTES = ["linkedin", "nerdin"];
 const NICHOS = ["frontend", "web_dev", "pentest", "vibecode"];
@@ -57,8 +58,9 @@ function naoAutorizado(request, env) {
 // Em vaga "(sem título)" os demais campos também são completados.
 const UPSERT = `
 INSERT INTO vagas
-  (id, fonte, titulo, empresa, local, link, nicho, salario, publicada_em, recebida_em, status, atualizada_em, descricao)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recebida', ?, ?)
+  (id, fonte, titulo, empresa, local, link, nicho, salario, publicada_em, recebida_em, status, atualizada_em,
+   descricao, requisitos, beneficios)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recebida', ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
   empresa      = CASE WHEN vagas.titulo = '${SEM_TITULO}' THEN COALESCE(excluded.empresa, vagas.empresa) ELSE vagas.empresa END,
   local        = CASE WHEN vagas.titulo = '${SEM_TITULO}' THEN COALESCE(excluded.local, vagas.local) ELSE vagas.local END,
@@ -67,6 +69,8 @@ ON CONFLICT(id) DO UPDATE SET
   salario      = CASE WHEN vagas.titulo = '${SEM_TITULO}' THEN COALESCE(excluded.salario, vagas.salario) ELSE vagas.salario END,
   publicada_em = CASE WHEN vagas.titulo = '${SEM_TITULO}' THEN COALESCE(excluded.publicada_em, vagas.publicada_em) ELSE vagas.publicada_em END,
   descricao    = COALESCE(NULLIF(vagas.descricao, ''), excluded.descricao),
+  requisitos   = COALESCE(NULLIF(vagas.requisitos, ''), excluded.requisitos),
+  beneficios   = COALESCE(NULLIF(vagas.beneficios, ''), excluded.beneficios),
   titulo       = CASE WHEN vagas.titulo = '${SEM_TITULO}' THEN excluded.titulo ELSE vagas.titulo END`;
 
 // GET /api/ingest/vagas?faltando=descricao&limite=30
@@ -78,10 +82,12 @@ export async function onRequestGet({ request, env }) {
   if (p.get("faltando") !== "descricao") return bad("Use ?faltando=descricao");
   const limite = Math.min(200, Math.max(1, parseInt(p.get("limite") ?? "30", 10) || 30));
 
+  // Só vagas COM link (é de lá que o script busca) e sem nenhum dos três textos.
   const { results } = await env.DB
     .prepare(
-      `SELECT id, titulo, link FROM vagas
-        WHERE fonte = 'linkedin' AND (descricao IS NULL OR descricao = '')
+      `SELECT id, fonte, titulo, link FROM vagas
+        WHERE link LIKE 'http%'
+          AND COALESCE(descricao, '') = '' AND COALESCE(requisitos, '') = '' AND COALESCE(beneficios, '') = ''
         ORDER BY recebida_em DESC, id DESC LIMIT ?`,
     )
     .bind(limite)
@@ -140,14 +146,26 @@ export async function onRequestPost({ request, env }) {
 
     if (ids.includes(id)) { rejeita("id repetido no envio"); continue; }
 
-    const descricao = descricaoTxt(v.descricao);
+    let descricao = descricaoTxt(v.descricao);
+    let requisitos = descricaoTxt(v.requisitos);
+    let beneficios = descricaoTxt(v.beneficios);
+    // Texto único (ex.: LinkedIn) -> separa em Sobre / Requisitos / Benefícios pelos títulos.
+    if (descricao && !requisitos && !beneficios) {
+      const s = separarSecoes(descricao);
+      if (s.achou) {
+        descricao = s.sobre || null;
+        requisitos = s.requisitos || null;
+        beneficios = s.beneficios || null;
+      }
+    }
     ids.push(id);
-    if (descricao) trazDescricao.add(id);
+    if (descricao || requisitos || beneficios) trazDescricao.add(id);
     stmts.push(
       env.DB.prepare(UPSERT).bind(
         id, fonte, titulo,
         txt(v.empresa, 200), txt(v.local, 200), link, nicho,
-        txt(v.salario, 100), publicada, recebida, agora, descricao,
+        txt(v.salario, 100), publicada, recebida, agora,
+        descricao, requisitos, beneficios,
       ),
     );
   }
@@ -161,7 +179,8 @@ export async function onRequestPost({ request, env }) {
     const marcas = ids.map(() => "?").join(",");
     const { results } = await env.DB
       .prepare(
-        `SELECT id, titulo, (descricao IS NOT NULL AND descricao <> '') AS tem
+        `SELECT id, titulo,
+                (COALESCE(descricao, '') <> '' OR COALESCE(requisitos, '') <> '' OR COALESCE(beneficios, '') <> '') AS tem
            FROM vagas WHERE id IN (${marcas})`,
       )
       .bind(...ids)

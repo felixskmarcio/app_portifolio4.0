@@ -6,28 +6,26 @@ Roda DEPOIS do daily_digest.py, no mesmo diretório dele
 
 Passo 1 (sempre)  Envia as vagas que o digest mandou hoje/ontem
                   (data/sent_jobs.json + JSONs do scrape) para POST /api/ingest/vagas.
-Passo 2 (OPCIONAL, desligado por padrão)
-                  Pergunta ao dashboard quais vagas do LinkedIn ainda estão SEM
-                  descrição, busca cada uma na página pública de detalhe do LinkedIn
-                  e envia título/empresa/local/descrição.
+Passo 2 (descrição)  Pergunta ao dashboard quais vagas (com link) ainda estão SEM texto, abre o
+                  LINK da vaga (a página pública no LinkedIn ou na Nerdin) e envia
+                  Sobre a vaga / Requisitos / Benefícios. O dashboard separa o texto corrido
+                  do LinkedIn nas três seções pelos títulos; a Nerdin já traz as três abas.
 
-                  ⚠ Em 2026-12-10 o LinkedIn respondeu HTTP 429 (página de bloqueio fixa) a
-                  essa página de detalhe, tanto deste servidor quanto de outro IP — não é
-                  excesso de requisições. Por isso o passo 2 NÃO roda por padrão; o cron
-                  usa só o passo 1. As descrições entram à mão, pelo modal do dashboard.
-                  O passo 2 fica aqui para o caso de o bloqueio mudar (ou para a Nerdin).
+                  NÃO usa o endpoint de API /jobs-guest/.../jobPosting: ele devolve HTTP 429
+                  (bloqueio fixo) a clientes automatizados. A página pública da vaga responde 200.
 
 Uso:
-  python3 enviar_vagas.py                              # só o passo 1 (é o que o cron roda)
-  python3 enviar_vagas.py --descricoes                 # passos 1 e 2 (até VAGAS_DESC_MAX, padrão 25)
-  python3 enviar_vagas.py --so-descricoes --max 200    # só o passo 2
-  python3 enviar_vagas.py --debug-id 4500439071        # testa a busca de UMA vaga (salva o HTML)
+  python3 enviar_vagas.py                         # passos 1 e 2 (até VAGAS_DESC_MAX, padrão 25)
+  python3 enviar_vagas.py --sem-descricoes        # só o passo 1
+  python3 enviar_vagas.py --so-descricoes --max 200   # só o passo 2, em massa
+  python3 enviar_vagas.py --debug-link URL        # testa UMA vaga: salva o HTML e mostra o que extraiu
 
 Token: variável VAGAS_INGEST_TOKEN ou linha VAGAS_INGEST_TOKEN=... no .env.digest.
-Nunca imprime o token. Idempotente: pode rodar de novo sem duplicar nem mexer em status/notas.
+Nunca imprime o token. Idempotente: pode rodar de novo sem duplicar, sem sobrescrever texto
+que já existe e sem mexer em status/notas.
 
-Cuidado com o LinkedIn: o passo 2 espera 3–6 s entre vagas e PARA no primeiro HTTP 429
-(bloqueio por excesso de requisições). Não aumente --max sem necessidade.
+Boa educação com os sites: o passo 2 espera 3–6 s entre vagas e PARA no primeiro HTTP 429/999
+(bloqueio). Não aumente --max sem necessidade.
 """
 import argparse
 import json
@@ -37,6 +35,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 from html.parser import HTMLParser
@@ -49,7 +48,6 @@ URL = os.environ.get("VAGAS_INGEST_URL", "https://portfolio4.felixbr.org/api/ing
 JANELA_DIAS = int(os.environ.get("VAGAS_JANELA_DIAS", "1"))  # hoje + ontem
 DESC_MAX_PADRAO = int(os.environ.get("VAGAS_DESC_MAX", "25"))
 LOTE = 50
-LINKEDIN = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{}"
 UA_NAVEGADOR = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/124.0 Safari/537.36"
@@ -151,35 +149,42 @@ def passo_digest(token):
 
 
 # --------------------------------------------------------------------------
-# Passo 2 — descrição completa a partir da página pública do LinkedIn
+# Passo 2 — descrição a partir do LINK da vaga (LinkedIn ou Nerdin)
 # --------------------------------------------------------------------------
 VOID = {"br", "img", "hr", "input", "meta", "link", "wbr", "source", "area", "col", "embed"}
 BLOCOS = {"p", "div", "ul", "ol", "section", "h1", "h2", "h3", "h4", "h5", "h6"}
+# "p" só quebra linha ao FECHAR: <p>a</p><p>b</p> vira "a\nb", sem linha em branco entre itens.
+ABRE_COM_QUEBRA = BLOCOS - {"p"}
+
+
+# campo -> trechos de nome de classe que identificam o elemento (o 1º que aparecer vale).
+SELETORES_LINKEDIN = {
+    "descricao": ("show-more-less-html__markup",),
+    "titulo": ("top-card-layout__title", "topcard__title"),
+    "empresa": ("topcard__org-name-link",),
+    "local": ("topcard__flavor--bullet",),
+}
+SELETORES_NERDIN = {"descricao": ("vaga-tab-conteudo",)}  # aplicado dentro de cada aba
 
 
 class Detalhe(HTMLParser):
-    """Extrai título, empresa, local e descrição do HTML de /jobPosting/<id>.
-
-    A descrição é convertida em texto puro (br/p/li viram quebras de linha).
-    Os seletores seguem as classes do LinkedIn; se mudarem, use --debug-id e ajuste aqui.
+    """Extrai campos de um HTML pelos nomes de classe e os converte em texto puro
+    (br/p/li viram quebras de linha). Se o site mudar as classes, use --debug-link e
+    ajuste os SELETORES_* acima.
     """
 
-    def __init__(self):
+    def __init__(self, seletores=SELETORES_LINKEDIN):
         super().__init__(convert_charrefs=True)
-        self.campos = {k: [] for k in ("titulo", "empresa", "local", "descricao")}
+        self.seletores = seletores
+        self.campos = {k: [] for k in seletores}
         self.alvo = None
         self.prof = 0
         self.feitos = set()
 
     def _escolhe_alvo(self, classe):
-        if "show-more-less-html__markup" in classe and "descricao" not in self.feitos:
-            return "descricao"
-        if ("top-card-layout__title" in classe or "topcard__title" in classe) and "titulo" not in self.feitos:
-            return "titulo"
-        if "topcard__org-name-link" in classe and "empresa" not in self.feitos:
-            return "empresa"
-        if "topcard__flavor--bullet" in classe and "local" not in self.feitos:
-            return "local"
+        for campo, nomes in self.seletores.items():
+            if campo not in self.feitos and any(n in classe for n in nomes):
+                return campo
         return None
 
     def handle_starttag(self, tag, attrs):
@@ -191,7 +196,7 @@ class Detalhe(HTMLParser):
             return
         if tag == "br":
             self.campos[self.alvo].append("\n")
-        elif tag in BLOCOS:
+        elif tag in ABRE_COM_QUEBRA:
             self.campos[self.alvo].append("\n")
         elif tag == "li":
             self.campos[self.alvo].append("\n• ")
@@ -224,9 +229,9 @@ class Detalhe(HTMLParser):
         return out
 
 
-def buscar_html(vid):
+def buscar_html(url):
     req = urllib.request.Request(
-        LINKEDIN.format(vid),
+        url,
         headers={"User-Agent": UA_NAVEGADOR, "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8"},
     )
     try:
@@ -238,10 +243,52 @@ def buscar_html(vid):
         return 0, ""
 
 
+def _vazio(t):
+    return (not t) or t.strip(" .").lower() in ("não informado", "nao informado")
+
+
+def extrair_nerdin(html):
+    """Nerdin: a página tem três abas (#sobre-pane, #requisitos-pane, #beneficios-pane)."""
+    inicios = sorted(
+        (i, nome) for nome in ("sobre", "requisitos", "beneficios")
+        if (i := html.find(f'id="{nome}-pane"')) >= 0
+    )
+    textos = {}
+    for n, (ini, nome) in enumerate(inicios):
+        fim = inicios[n + 1][0] if n + 1 < len(inicios) else ini + 8000
+        p = Detalhe(SELETORES_NERDIN)
+        p.feed(html[ini:fim])
+        t = p.resultado()["descricao"]
+        textos[nome] = None if _vazio(t) else t
+    return {
+        "descricao": textos.get("sobre"),
+        "requisitos": textos.get("requisitos"),
+        "beneficios": textos.get("beneficios"),
+    }
+
+
+def extrair(link):
+    """Abre o link da vaga e extrai os textos. -> (status HTTP, dict ou None).
+    status -1 = domínio não suportado (só LinkedIn e Nerdin)."""
+    host = urllib.parse.urlparse(link).hostname or ""
+    nerdin = host.endswith("nerdin.com.br")
+    if not (nerdin or host.endswith("linkedin.com")):
+        return -1, None
+    status, html = buscar_html(link)
+    if status != 200:
+        return status, None
+    if nerdin:
+        return 200, extrair_nerdin(html)
+    p = Detalhe()
+    p.feed(html)
+    r = p.resultado()
+    return 200, {k: r[k] for k in ("titulo", "empresa", "local", "descricao")}
+
+
 def passo_descricoes(token, maximo):
     resp = chamar(token, "GET", f"{URL}?faltando=descricao&limite={maximo}")
     fila = resp.get("vagas", [])
-    print(f"[descrição] {len(fila)} vagas do LinkedIn sem descrição (limite {maximo})")
+    print(f"[descrição] {len(fila)} vagas com link e sem texto (limite {maximo})")
     pendentes, enviadas, indisponiveis, falhas = [], 0, 0, 0
 
     def descarrega():
@@ -254,39 +301,40 @@ def passo_descricoes(token, maximo):
     for i, v in enumerate(fila):
         if i:
             time.sleep(random.uniform(3, 6))
-        status, html = buscar_html(v["id"])
+        status, d = extrair(v["link"])
 
-        if status == 429:
-            print("[descrição] LinkedIn respondeu 429 (limite de requisições): parando por hoje.",
-                  file=sys.stderr)
+        if status in (429, 999):
+            print(f"[descrição] o site respondeu {status} (bloqueio): parando por hoje.", file=sys.stderr)
             break
+        if status == -1:
+            falhas += 1
+            continue
         if status in (404, 410):
             # Vaga removida/encerrada: marca para não tentar de novo todo dia.
             pendentes.append({
                 "id": v["id"], "titulo": v.get("titulo") or SEM_TITULO, "link": v.get("link") or "",
-                "descricao": f"(Descrição indisponível: a vaga foi removida ou encerrada no LinkedIn. "
+                "descricao": f"(Descrição indisponível: a vaga foi removida ou encerrada no site de origem. "
                              f"Consultado em {date.today().isoformat()}.)",
             })
             indisponiveis += 1
         elif status == 200:
-            p = Detalhe()
-            p.feed(html)
-            r = p.resultado()
-            if not r["descricao"]:
-                print(f"  {v['id']}: HTML sem descrição reconhecível (estrutura mudou? use --debug-id)",
+            if not any(d.get(k) for k in ("descricao", "requisitos", "beneficios")):
+                print(f"  {v['id']}: página sem texto reconhecível (estrutura mudou? use --debug-link)",
                       file=sys.stderr)
                 falhas += 1
                 continue
             pendentes.append({
                 "id": v["id"],
-                "titulo": r["titulo"] or v.get("titulo") or SEM_TITULO,
-                "empresa": r["empresa"],
-                "local": r["local"],
+                "titulo": d.get("titulo") or v.get("titulo") or SEM_TITULO,
+                "empresa": d.get("empresa"),
+                "local": d.get("local"),
                 "link": v.get("link") or "",
-                "descricao": r["descricao"],
+                "descricao": d.get("descricao"),
+                "requisitos": d.get("requisitos"),
+                "beneficios": d.get("beneficios"),
             })
         else:
-            print(f"  {v['id']}: HTTP {status} do LinkedIn, pulando", file=sys.stderr)
+            print(f"  {v['id']}: HTTP {status}, pulando", file=sys.stderr)
             falhas += 1
             continue
 
@@ -296,28 +344,27 @@ def passo_descricoes(token, maximo):
     print(f"[descrição] OK: {enviadas} enviadas ({indisponiveis} indisponíveis); {falhas} falhas")
 
 
-def debug_html(vid):
-    status, html = buscar_html(vid)
-    arq = ROOT / f"debug-{vid}.html"
+def debug_link(link):
+    status, html = buscar_html(link)
+    arq = ROOT / "debug-vaga.html"
     arq.write_text(html, encoding="utf-8")
     print(f"HTTP {status}; {len(html)} bytes salvos em {arq}")
-    if status == 200:
-        p = Detalhe()
-        p.feed(html)
-        r = p.resultado()
-        print({k: (v[:80] + "…" if v and len(v) > 80 else v) for k, v in r.items()})
+    status, d = extrair(link)
+    if d:
+        for k, v in d.items():
+            print(f"  {k}: {len(v)} chars | {v[:90]!r}…" if v else f"  {k}: (vazio)")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--descricoes", action="store_true", help="roda também o passo 2 (LinkedIn)")
+    ap.add_argument("--sem-descricoes", action="store_true", help="só o passo 1 (não busca descrições)")
     ap.add_argument("--so-descricoes", action="store_true", help="só o passo 2")
     ap.add_argument("--max", type=int, default=DESC_MAX_PADRAO, help="máx. de descrições por execução")
-    ap.add_argument("--debug-id", help="salva o HTML cru da vaga e mostra o que o parser extraiu")
+    ap.add_argument("--debug-link", help="testa UMA vaga: salva o HTML e mostra o que foi extraído")
     a = ap.parse_args()
 
-    if a.debug_id:
-        debug_html(a.debug_id)
+    if a.debug_link:
+        debug_link(a.debug_link)
         return 0
 
     token = ler_token()
@@ -326,7 +373,7 @@ def main():
         return 1
     if not a.so_descricoes:
         passo_digest(token)
-    if a.descricoes or a.so_descricoes:
+    if not a.sem_descricoes:
         passo_descricoes(token, max(1, min(a.max, 200)))
     return 0
 
