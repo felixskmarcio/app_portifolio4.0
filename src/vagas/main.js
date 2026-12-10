@@ -126,8 +126,11 @@ function renderLista(data) {
       const titulo = v.link
         ? `<a href="${esc(v.link)}" target="_blank" rel="noopener noreferrer">${esc(v.titulo)}</a>`
         : esc(v.titulo);
+      const verDesc = v.tem_descricao
+        ? `<br><button type="button" class="ver-desc" data-ver="${esc(v.id)}">Ver descrição</button>`
+        : "";
       return `<tr>
-        <td data-rotulo="Vaga">${titulo}<br>${empresa}</td>
+        <td data-rotulo="Vaga">${titulo}<br>${empresa}${verDesc}</td>
         <td data-rotulo="Nicho"><span class="nicho-tag">${esc(NICHO[v.nicho] ?? v.nicho ?? "—")}</span></td>
         <td data-rotulo="Fonte">${esc(v.fonte)}</td>
         <td data-rotulo="Recebida">${esc(String(v.recebida_em ?? "").slice(0, 10))}</td>
@@ -186,6 +189,43 @@ async function mudarStatus(id, status, sel) {
   }
 }
 
+// --- Detalhe (descrição completa) -----------------------------------------
+// Tudo entra por textContent (nunca innerHTML): a descrição vem de fora e é texto puro.
+async function abrirDetalhe(id) {
+  try {
+    const v = await api(`/api/vagas/${encodeURIComponent(id)}`);
+    $("d-titulo").textContent = v.titulo;
+    $("d-meta").textContent = [v.empresa, v.local, v.publicada_em && `publicada em ${v.publicada_em}`, v.salario]
+      .filter(Boolean)
+      .join(" · ");
+    const a = $("d-link");
+    if (v.link && /^https?:\/\//i.test(v.link)) {
+      a.href = v.link;
+      a.hidden = false;
+    } else {
+      a.removeAttribute("href");
+      a.hidden = true;
+    }
+    $("d-desc").textContent = v.descricao || "Sem descrição disponível.";
+    $("detalhe").showModal();
+    $("detalhe").scrollTop = 0;
+  } catch (e) {
+    aviso(e.message, true);
+  }
+}
+
+// Safari ainda não tem <dialog closedby>: clique fora fecha o modal (Esc já funciona em todos).
+function fechaAoClicarFora(dialog) {
+  if ("closedBy" in HTMLDialogElement.prototype) return;
+  const fora = (e) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let apertouFora = false;
+  dialog.addEventListener("pointerdown", (e) => { apertouFora = fora(e); });
+  dialog.addEventListener("pointerup", (e) => { if (apertouFora && fora(e)) dialog.close(); });
+}
+
 // --- Init -----------------------------------------------------------------
 function popularSelects() {
   $("f-status").innerHTML =
@@ -223,6 +263,13 @@ function init() {
     const sel = e.target;
     if (sel.matches("select[data-id]")) mudarStatus(sel.dataset.id, sel.value, sel);
   });
+
+  // Abrir o detalhe (event delegation: as linhas são recriadas a cada filtro/página).
+  $("linhas").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-ver]");
+    if (btn) abrirDetalhe(btn.dataset.ver);
+  });
+  fechaAoClicarFora($("detalhe"));
 
   carregarStats();
   carregarLista();

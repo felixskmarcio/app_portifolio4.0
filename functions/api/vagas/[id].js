@@ -2,6 +2,15 @@
 // Grava um evento em `eventos` quando o status muda e atualiza atualizada_em.
 import { STATUSES, json, bad } from "./_lib.js";
 
+// GET /api/vagas/:id — detalhe completo (inclui a descricao).
+export async function onRequestGet({ env, params }) {
+  const vaga = await env.DB.prepare("SELECT * FROM vagas WHERE id = ?")
+    .bind(params.id)
+    .first();
+  if (!vaga) return bad("Vaga nao encontrada", 404);
+  return json(vaga);
+}
+
 export async function onRequestPatch({ request, env, params }) {
   const id = params.id;
 

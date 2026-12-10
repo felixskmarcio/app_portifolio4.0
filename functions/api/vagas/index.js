@@ -34,7 +34,11 @@ export async function onRequestGet({ request, env }) {
     env.DB.prepare(`SELECT COUNT(*) AS n FROM vagas ${whereSql}`).bind(...binds),
     env.DB
       .prepare(
-        `SELECT * FROM vagas ${whereSql} ORDER BY recebida_em DESC, id DESC LIMIT ? OFFSET ?`,
+        // Sem a coluna "descricao" (pesada): ela vem so no detalhe, GET /api/vagas/:id.
+        `SELECT id, fonte, titulo, empresa, local, link, nicho, salario, publicada_em,
+                recebida_em, status, atualizada_em, notas,
+                (descricao IS NOT NULL AND descricao <> '') AS tem_descricao
+           FROM vagas ${whereSql} ORDER BY recebida_em DESC, id DESC LIMIT ? OFFSET ?`,
       )
       .bind(...binds, PAGE_SIZE, offset),
   ]);

@@ -82,5 +82,16 @@
       <nav id="paginacao" class="paginacao" aria-label="Paginação"></nav>
     </section>
   </main>
+
+  <!-- Detalhe da vaga: <dialog> nativo aberto com showModal() (foco, Esc e inert já vêm do navegador). -->
+  <dialog id="detalhe" closedby="any" aria-labelledby="d-titulo">
+    <form method="dialog" class="d-topo">
+      <h1 id="d-titulo"></h1>
+      <button type="submit" value="fechar" autofocus>Fechar</button>
+    </form>
+    <p id="d-meta" class="d-meta"></p>
+    <p class="d-link"><a id="d-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Abrir a vaga original ↗</a></p>
+    <div id="d-desc" class="d-desc"></div>
+  </dialog>
 </body>
 </html>

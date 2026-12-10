@@ -1,27 +1,49 @@
-// POST /api/ingest/vagas — recebe as vagas que o digest (servidor) acabou de enviar.
+// /api/ingest/vagas — canal do servidor (digest) para o dashboard.
+//
+//  POST  recebe vagas e as cadastra/completa.
+//  GET   ?faltando=descricao&limite=N  lista vagas do LinkedIn ainda sem descricao.
 //
 // Fica FORA de /api/vagas/* de propósito: aquela API exige cookie de sessão (humano).
 // Aqui a autenticação é um token Bearer (secret INGEST_TOKEN do Pages) — o dashboard
-// não ganha nenhum bypass e o token só consegue ESTA operação (cadastrar vagas).
+// não ganha nenhum bypass e o token só consegue ESTAS operações.
 //
-// Body: { "vagas": [{ id, titulo, empresa?, local?, link?, nicho?, salario?,
-//                     publicada_em?, recebida_em?, fonte? }] }   (máx. MAX_LOTE)
+// POST body: { "vagas": [{ id, titulo, empresa?, local?, link?, nicho?, salario?,
+//                          publicada_em?, recebida_em?, fonte?, descricao? }] }  (máx. MAX_LOTE)
 //
-// Idempotente: reenviar a mesma vaga não duplica e NUNCA mexe em status/notas.
-// Única exceção: vaga importada sem detalhes (titulo "(sem título)") é completada.
+// Idempotente e conservador — NUNCA mexe em status/notas/recebida_em:
+//  - vaga nova            -> insere
+//  - vaga "(sem título)"  -> completa título/empresa/local/etc.
+//  - descricao ausente    -> preenche (nunca sobrescreve uma descrição existente)
+//  - o resto              -> ignora
 import { iguaisSeguro } from "../../_auth.js";
 import { json, bad } from "../vagas/_lib.js";
 
 const FONTES = ["linkedin", "nerdin"];
 const NICHOS = ["frontend", "web_dev", "pentest", "vibecode"];
 const MAX_LOTE = 100;
-const MAX_BYTES = 512_000;
+const MAX_BYTES = 1_500_000; // 100 descrições de ~15 KB cabem com folga
+const MAX_DESCRICAO = 20_000;
+const SEM_TITULO = "(sem título)";
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
 // Texto de uma linha só, com limite de tamanho. Vazio -> null.
 const txt = (v, max) => {
   if (v === null || v === undefined) return null;
   const s = String(v).replace(/\s+/g, " ").trim().slice(0, max);
+  return s || null;
+};
+
+// Descrição: texto puro que PRESERVA as quebras de linha (o front mostra com
+// white-space: pre-wrap e textContent, nunca como HTML).
+const descricaoTxt = (v) => {
+  if (v === null || v === undefined) return null;
+  const s = String(v)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, MAX_DESCRICAO);
   return s || null;
 };
 
@@ -37,23 +59,54 @@ function linkSeguro(v) {
   }
 }
 
-const UPSERT = `
-INSERT INTO vagas
-  (id, fonte, titulo, empresa, local, link, nicho, salario, publicada_em, recebida_em, status, atualizada_em)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recebida', ?)
-ON CONFLICT(id) DO UPDATE SET
-  titulo = excluded.titulo, empresa = excluded.empresa, local = excluded.local,
-  link = excluded.link, nicho = excluded.nicho, salario = excluded.salario,
-  publicada_em = excluded.publicada_em
-WHERE vagas.titulo = '(sem título)'`;
-
-export async function onRequestPost({ request, env }) {
+function naoAutorizado(request, env) {
   if (!env.INGEST_TOKEN) return bad("Ingestao nao configurada", 503);
-
   const m = (request.headers.get("Authorization") || "").match(/^Bearer (.+)$/);
   if (!m || !iguaisSeguro(m[1], env.INGEST_TOKEN)) {
     return new Response("Unauthorized", { status: 401 });
   }
+  return null;
+}
+
+// Em vaga já completa só a descrição pode ser preenchida (COALESCE nunca sobrescreve).
+// Em vaga "(sem título)" os demais campos também são completados.
+const UPSERT = `
+INSERT INTO vagas
+  (id, fonte, titulo, empresa, local, link, nicho, salario, publicada_em, recebida_em, status, atualizada_em, descricao)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recebida', ?, ?)
+ON CONFLICT(id) DO UPDATE SET
+  empresa      = CASE WHEN vagas.titulo = '${SEM_TITULO}' THEN COALESCE(excluded.empresa, vagas.empresa) ELSE vagas.empresa END,
+  local        = CASE WHEN vagas.titulo = '${SEM_TITULO}' THEN COALESCE(excluded.local, vagas.local) ELSE vagas.local END,
+  link         = CASE WHEN vagas.titulo = '${SEM_TITULO}' AND excluded.link <> '' THEN excluded.link ELSE vagas.link END,
+  nicho        = CASE WHEN vagas.titulo = '${SEM_TITULO}' THEN COALESCE(excluded.nicho, vagas.nicho) ELSE vagas.nicho END,
+  salario      = CASE WHEN vagas.titulo = '${SEM_TITULO}' THEN COALESCE(excluded.salario, vagas.salario) ELSE vagas.salario END,
+  publicada_em = CASE WHEN vagas.titulo = '${SEM_TITULO}' THEN COALESCE(excluded.publicada_em, vagas.publicada_em) ELSE vagas.publicada_em END,
+  descricao    = COALESCE(NULLIF(vagas.descricao, ''), excluded.descricao),
+  titulo       = CASE WHEN vagas.titulo = '${SEM_TITULO}' THEN excluded.titulo ELSE vagas.titulo END`;
+
+// GET /api/ingest/vagas?faltando=descricao&limite=30
+export async function onRequestGet({ request, env }) {
+  const negado = naoAutorizado(request, env);
+  if (negado) return negado;
+
+  const p = new URL(request.url).searchParams;
+  if (p.get("faltando") !== "descricao") return bad("Use ?faltando=descricao");
+  const limite = Math.min(200, Math.max(1, parseInt(p.get("limite") ?? "30", 10) || 30));
+
+  const { results } = await env.DB
+    .prepare(
+      `SELECT id, titulo, link FROM vagas
+        WHERE fonte = 'linkedin' AND (descricao IS NULL OR descricao = '')
+        ORDER BY recebida_em DESC, id DESC LIMIT ?`,
+    )
+    .bind(limite)
+    .all();
+  return json({ vagas: results });
+}
+
+export async function onRequestPost({ request, env }) {
+  const negado = naoAutorizado(request, env);
+  if (negado) return negado;
 
   const raw = await request.text();
   if (raw.length > MAX_BYTES) return bad("Corpo grande demais", 413);
@@ -73,6 +126,7 @@ export async function onRequestPost({ request, env }) {
   const hoje = agora.slice(0, 10);
   const stmts = [];
   const ids = [];
+  const trazDescricao = new Set();
   const rejeitadas = [];
 
   for (const v of lista) {
@@ -100,30 +154,47 @@ export async function onRequestPost({ request, env }) {
     if (!DATA.test(recebida)) { rejeita("recebida_em invalida"); continue; }
 
     if (ids.includes(id)) { rejeita("id repetido no envio"); continue; }
+
+    const descricao = descricaoTxt(v.descricao);
     ids.push(id);
+    if (descricao) trazDescricao.add(id);
     stmts.push(
       env.DB.prepare(UPSERT).bind(
         id, fonte, titulo,
         txt(v.empresa, 200), txt(v.local, 200), link, nicho,
-        txt(v.salario, 100), publicada, recebida, agora,
+        txt(v.salario, 100), publicada, recebida, agora, descricao,
       ),
     );
   }
 
-  // Conta antes de gravar (meta.changes do batch não é confiável): o que já existe
-  // com título real é ignorado; "(sem título)" é completado; o resto é novo.
+  // Conta antes de gravar (meta.changes do batch não é confiável).
   let novas = 0;
   let completadas = 0;
+  let descricoes = 0;
+  let ignoradas = 0;
   if (stmts.length) {
     const marcas = ids.map(() => "?").join(",");
     const { results } = await env.DB
-      .prepare(`SELECT id, titulo FROM vagas WHERE id IN (${marcas})`)
+      .prepare(
+        `SELECT id, titulo, (descricao IS NOT NULL AND descricao <> '') AS tem
+           FROM vagas WHERE id IN (${marcas})`,
+      )
       .bind(...ids)
       .all();
-    const existentes = new Map(results.map((r) => [r.id, r.titulo]));
+    const existentes = new Map(results.map((r) => [r.id, r]));
+
     for (const id of ids) {
-      if (!existentes.has(id)) novas++;
-      else if (existentes.get(id) === "(sem título)") completadas++;
+      const atual = existentes.get(id);
+      if (!atual) {
+        novas++;
+        if (trazDescricao.has(id)) descricoes++;
+        continue;
+      }
+      const placeholder = atual.titulo === SEM_TITULO;
+      const ganhaDescricao = !atual.tem && trazDescricao.has(id);
+      if (placeholder) completadas++;
+      if (ganhaDescricao) descricoes++;
+      if (!placeholder && !ganhaDescricao) ignoradas++;
     }
     await env.DB.batch(stmts);
   }
@@ -133,7 +204,8 @@ export async function onRequestPost({ request, env }) {
     recebidas: lista.length,
     novas,
     completadas,
-    ignoradas: ids.length - novas - completadas,
+    descricoes,
+    ignoradas,
     rejeitadas,
   });
 }
