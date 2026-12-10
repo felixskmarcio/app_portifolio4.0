@@ -21,19 +21,24 @@ export async function onRequestPatch({ request, env, params }) {
     return bad("JSON invalido");
   }
 
-  const { status, notas, nota, descricao } = body ?? {};
-  if (status === undefined && notas === undefined && descricao === undefined) {
-    return bad("Nada para atualizar (envie status, notas e/ou descricao)");
+  const { status, notas, nota } = body ?? {};
+  // Seções de texto da vaga, coladas à mão (texto puro). null/"" limpa o campo.
+  // "descricao" é o "Sobre a vaga". Os nomes de coluna vêm desta lista fixa (nunca do body).
+  const TEXTOS = ["descricao", "requisitos", "beneficios"];
+  const textos = TEXTOS.filter((c) => body?.[c] !== undefined);
+
+  if (status === undefined && notas === undefined && textos.length === 0) {
+    return bad("Nada para atualizar (envie status, notas, descricao, requisitos e/ou beneficios)");
   }
   if (status !== undefined && !STATUSES.includes(status)) {
     return bad("Status invalido");
   }
-  // Descrição colada à mão pelo usuário (texto puro). null/"" limpa o campo.
-  if (descricao !== undefined && descricao !== null && typeof descricao !== "string") {
-    return bad("descricao deve ser texto");
-  }
-  if (typeof descricao === "string" && descricao.length > MAX_DESCRICAO) {
-    return bad(`Descricao muito longa (maximo ${MAX_DESCRICAO} caracteres)`, 413);
+  for (const c of textos) {
+    const v = body[c];
+    if (v !== null && typeof v !== "string") return bad(`${c} deve ser texto`);
+    if (typeof v === "string" && v.length > MAX_DESCRICAO) {
+      return bad(`${c} muito longo (maximo ${MAX_DESCRICAO} caracteres)`, 413);
+    }
   }
 
   const atual = await env.DB.prepare("SELECT status FROM vagas WHERE id = ?")
@@ -47,7 +52,7 @@ export async function onRequestPatch({ request, env, params }) {
   const binds = [agora];
   if (status !== undefined) { sets.push("status = ?"); binds.push(status); }
   if (notas !== undefined) { sets.push("notas = ?"); binds.push(notas); }
-  if (descricao !== undefined) { sets.push("descricao = ?"); binds.push(descricaoTxt(descricao)); }
+  for (const c of textos) { sets.push(`${c} = ?`); binds.push(descricaoTxt(body[c])); }
   binds.push(id);
 
   const stmts = [

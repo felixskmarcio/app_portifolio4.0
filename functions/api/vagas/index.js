@@ -34,10 +34,12 @@ export async function onRequestGet({ request, env }) {
     env.DB.prepare(`SELECT COUNT(*) AS n FROM vagas ${whereSql}`).bind(...binds),
     env.DB
       .prepare(
-        // Sem a coluna "descricao" (pesada): ela vem so no detalhe, GET /api/vagas/:id.
+        // Sem as colunas de texto (descricao/requisitos/beneficios, pesadas): vem so no detalhe.
         `SELECT id, fonte, titulo, empresa, local, link, nicho, salario, publicada_em,
                 recebida_em, status, atualizada_em, notas,
-                (descricao IS NOT NULL AND descricao <> '') AS tem_descricao
+                ((descricao IS NOT NULL AND descricao <> '')
+                  OR (requisitos IS NOT NULL AND requisitos <> '')
+                  OR (beneficios IS NOT NULL AND beneficios <> '')) AS tem_descricao
            FROM vagas ${whereSql} ORDER BY recebida_em DESC, id DESC LIMIT ? OFFSET ?`,
       )
       .bind(...binds, PAGE_SIZE, offset),

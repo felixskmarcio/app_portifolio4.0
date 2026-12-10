@@ -91,20 +91,36 @@
     </form>
     <p id="d-meta" class="d-meta"></p>
     <p class="d-link"><a id="d-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Abrir a vaga original ↗</a></p>
-    <div id="d-desc" class="d-desc"></div>
+    <output id="d-aviso" class="aviso" role="status" aria-live="polite"></output>
 
+    <!-- Leitura: só aparecem as seções que têm texto (sempre por textContent). -->
+    <div id="d-desc" class="d-desc">
+      <section id="d-sec-sobre" hidden><h2>Sobre a vaga</h2><div id="d-sobre" class="d-texto"></div></section>
+      <section id="d-sec-requisitos" hidden><h2>Requisitos</h2><div id="d-requisitos" class="d-texto"></div></section>
+      <section id="d-sec-beneficios" hidden><h2>Benefícios</h2><div id="d-beneficios" class="d-texto"></div></section>
+      <p id="d-vazio" class="d-vazio" hidden>Sem descrição ainda.</p>
+    </div>
+
+    <!-- Edição: três caixas de texto puro. -->
     <form id="d-form" class="d-form" hidden>
-      <label for="d-texto">Descrição da vaga (texto puro)</label>
-      <textarea id="d-texto" rows="14" maxlength="20000" spellcheck="false"></textarea>
+      <p class="d-dica">Dica: cole o texto inteiro da vaga em <strong>Sobre a vaga</strong> e use
+        <strong>Separar automaticamente</strong> — ele reconhece títulos como “Requisitos” e “Benefícios”.
+        Confira o resultado antes de salvar.</p>
+      <label for="t-sobre">Sobre a vaga</label>
+      <textarea id="t-sobre" rows="8" maxlength="20000" spellcheck="false"></textarea>
+      <label for="t-requisitos">Requisitos</label>
+      <textarea id="t-requisitos" rows="6" maxlength="20000" spellcheck="false"></textarea>
+      <label for="t-beneficios">Benefícios</label>
+      <textarea id="t-beneficios" rows="5" maxlength="20000" spellcheck="false"></textarea>
       <div class="d-acoes">
         <button type="submit">Salvar</button>
+        <button type="button" id="d-separar">Separar automaticamente</button>
         <button type="button" id="d-cancelar">Cancelar</button>
       </div>
     </form>
     <div class="d-acoes" id="d-leitura-acoes">
       <button type="button" id="d-editar">Editar descrição</button>
     </div>
-    <output id="d-aviso" class="aviso" role="status" aria-live="polite"></output>
   </dialog>
 </body>
 </html>

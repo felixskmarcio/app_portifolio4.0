@@ -248,7 +248,7 @@ dialog::backdrop {
 .d-form label { font-size: 0.8rem; font-weight: 600; color: var(--fg-2); }
 .d-form textarea {
   inline-size: 100%;
-  min-block-size: 14rem;
+  min-block-size: 6rem;
   padding: 0.6rem;
   font: inherit;
   line-height: 1.5;
@@ -259,13 +259,24 @@ dialog::backdrop {
 }
 .d-acoes { display: flex; gap: 0.5rem; margin-block-start: 0.75rem; flex-wrap: wrap; }
 #detalhe .aviso { margin-block-start: 0.5rem; }
-.d-desc {
-  margin-block-start: 1rem;
+.d-dica { margin: 0; font-size: 0.85rem; color: var(--fg-2); }
+.d-desc { margin-block-start: 1rem; display: grid; gap: 1.25rem; }
+.d-desc section { max-inline-size: 70ch; }
+.d-desc h2 {
+  margin: 0 0 0.35rem;
+  padding-block-end: 0.25rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-strong);
+  border-block-end: 1px solid var(--line);
+}
+.d-texto {
   white-space: pre-wrap;        /* texto puro: preserva as quebras de linha */
   overflow-wrap: anywhere;
   line-height: 1.65;
-  max-inline-size: 70ch;
 }
+.d-vazio { margin: 0; color: var(--fg-3); }
 
 @media (prefers-reduced-motion: no-preference) {
   .preenche { transition: inline-size 0.3s var(--ease-out-quart, ease); }

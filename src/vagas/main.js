@@ -1,5 +1,6 @@
 import "../styles/tokens.css";
 import "./vagas.css";
+import { separarSecoes } from "./secoes.js";
 
 // Rotulos amigaveis (a whitelist real vive no backend, _lib.js).
 const STATUS = {
@@ -192,7 +193,13 @@ async function mudarStatus(id, status, sel) {
 // --- Detalhe (descrição completa) -----------------------------------------
 // Tudo entra por textContent (nunca innerHTML): a descrição vem de fora e é texto puro.
 let detalheId = null;
-let descricaoAtual = "";
+// "descricao" é o "Sobre a vaga"; requisitos e beneficios são colunas próprias.
+const SECOES = [
+  { campo: "descricao", id: "sobre" },
+  { campo: "requisitos", id: "requisitos" },
+  { campo: "beneficios", id: "beneficios" },
+];
+const atual = { descricao: "", requisitos: "", beneficios: "" };
 
 const avisoDetalhe = (msg, erro = false) => {
   const el = $("d-aviso");
@@ -207,15 +214,35 @@ function modoEdicao(editando) {
   $("d-leitura-acoes").hidden = editando;
   $("detalhe").setAttribute("closedby", editando ? "closerequest" : "any");
   if (editando) {
-    $("d-texto").value = descricaoAtual;
-    $("d-texto").focus();
+    for (const s of SECOES) $(`t-${s.id}`).value = atual[s.campo];
+    $("t-sobre").focus();
   }
 }
 
-function mostraDescricao(texto) {
-  descricaoAtual = texto || "";
-  $("d-desc").textContent = descricaoAtual || "Sem descrição ainda.";
-  $("d-editar").textContent = descricaoAtual ? "Editar descrição" : "Adicionar descrição";
+function mostraDescricao(v) {
+  let tem = false;
+  for (const s of SECOES) {
+    const texto = v[s.campo] || "";
+    atual[s.campo] = texto;
+    $(`d-${s.id}`).textContent = texto;
+    $(`d-sec-${s.id}`).hidden = !texto;
+    tem ||= !!texto;
+  }
+  $("d-vazio").hidden = tem;
+  $("d-editar").textContent = tem ? "Editar descrição" : "Adicionar descrição";
+}
+
+// Distribui o texto de "Sobre a vaga" nas três caixas (heurística: o usuário confere antes de salvar).
+function separarAutomaticamente() {
+  const r = separarSecoes($("t-sobre").value);
+  if (!r.achou) {
+    avisoDetalhe("Não encontrei títulos como “Requisitos” ou “Benefícios” no texto de “Sobre a vaga”.", true);
+    return;
+  }
+  $("t-sobre").value = r.sobre;
+  if (r.requisitos) $("t-requisitos").value = r.requisitos;
+  if (r.beneficios) $("t-beneficios").value = r.beneficios;
+  avisoDetalhe("Texto separado. Confira as três caixas e clique em Salvar.");
 }
 
 async function salvarDescricao(e) {
@@ -225,11 +252,11 @@ async function salvarDescricao(e) {
     await api(`/api/vagas/${encodeURIComponent(detalheId)}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ descricao: $("d-texto").value }),
+      body: JSON.stringify(Object.fromEntries(SECOES.map((s) => [s.campo, $(`t-${s.id}`).value]))),
     });
     // Relê do servidor: mostra exatamente o que ficou gravado (texto normalizado).
     const v = await api(`/api/vagas/${encodeURIComponent(detalheId)}`);
-    mostraDescricao(v.descricao);
+    mostraDescricao(v);
     modoEdicao(false);
     avisoDetalhe("Descrição salva.");
     carregarLista(); // atualiza o rótulo do botão na tabela
@@ -255,7 +282,7 @@ async function abrirDetalhe(id) {
       a.removeAttribute("href");
       a.hidden = true;
     }
-    mostraDescricao(v.descricao);
+    mostraDescricao(v);
     modoEdicao(false);
     $("detalhe").showModal();
     $("detalhe").scrollTop = 0;
@@ -324,6 +351,7 @@ function init() {
   $("d-editar").addEventListener("click", () => modoEdicao(true));
   $("d-cancelar").addEventListener("click", () => { modoEdicao(false); avisoDetalhe(""); });
   $("d-form").addEventListener("submit", salvarDescricao);
+  $("d-separar").addEventListener("click", separarAutomaticamente);
 
   carregarStats();
   carregarLista();
