@@ -81,16 +81,18 @@ export async function onRequestGet({ request, env }) {
   const p = new URL(request.url).searchParams;
   if (p.get("faltando") !== "descricao") return bad("Use ?faltando=descricao");
   const limite = Math.min(200, Math.max(1, parseInt(p.get("limite") ?? "30", 10) || 30));
+  const fonte = p.get("fonte"); // opcional: só linkedin ou só nerdin
+  if (fonte && !FONTES.includes(fonte)) return bad("fonte invalida");
 
   // Só vagas COM link (é de lá que o script busca) e sem nenhum dos três textos.
   const { results } = await env.DB
     .prepare(
       `SELECT id, fonte, titulo, link FROM vagas
-        WHERE link LIKE 'http%'
+        WHERE link LIKE 'http%' ${fonte ? "AND fonte = ?" : ""}
           AND COALESCE(descricao, '') = '' AND COALESCE(requisitos, '') = '' AND COALESCE(beneficios, '') = ''
         ORDER BY recebida_em DESC, id DESC LIMIT ?`,
     )
-    .bind(limite)
+    .bind(...(fonte ? [fonte, limite] : [limite]))
     .all();
   return json({ vagas: results });
 }

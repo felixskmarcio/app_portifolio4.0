@@ -285,11 +285,15 @@ def extrair(link):
     return 200, {k: r[k] for k in ("titulo", "empresa", "local", "descricao")}
 
 
-def passo_descricoes(token, maximo):
-    resp = chamar(token, "GET", f"{URL}?faltando=descricao&limite={maximo}")
+def passo_descricoes(token, maximo, fonte=None):
+    consulta = f"{URL}?faltando=descricao&limite={maximo}" + (f"&fonte={fonte}" if fonte else "")
+    resp = chamar(token, "GET", consulta)
     fila = resp.get("vagas", [])
-    print(f"[descrição] {len(fila)} vagas com link e sem texto (limite {maximo})")
+    print(f"[descrição] {len(fila)} vagas com link e sem texto (limite {maximo}"
+          + (f", fonte {fonte}" if fonte else "") + ")")
     pendentes, enviadas, indisponiveis, falhas = [], 0, 0, 0
+    bloqueados = set()  # hosts que responderam 429/999: pula só eles, segue com os outros
+    ja_pediu = False
 
     def descarrega():
         nonlocal enviadas, pendentes
@@ -298,14 +302,22 @@ def passo_descricoes(token, maximo):
             enviadas += len(pendentes)
             pendentes = []
 
-    for i, v in enumerate(fila):
-        if i:
+    for v in fila:
+        host = urllib.parse.urlparse(v["link"]).hostname or ""
+        if host in bloqueados:
+            falhas += 1
+            continue
+        if ja_pediu:  # pausa só entre pedidos de verdade
             time.sleep(random.uniform(3, 6))
+        ja_pediu = True
         status, d = extrair(v["link"])
 
         if status in (429, 999):
-            print(f"[descrição] o site respondeu {status} (bloqueio): parando por hoje.", file=sys.stderr)
-            break
+            print(f"[descrição] {host} respondeu {status} (bloqueio): pulando este site por hoje.",
+                  file=sys.stderr)
+            bloqueados.add(host)
+            falhas += 1
+            continue
         if status == -1:
             falhas += 1
             continue
@@ -360,6 +372,7 @@ def main():
     ap.add_argument("--sem-descricoes", action="store_true", help="só o passo 1 (não busca descrições)")
     ap.add_argument("--so-descricoes", action="store_true", help="só o passo 2")
     ap.add_argument("--max", type=int, default=DESC_MAX_PADRAO, help="máx. de descrições por execução")
+    ap.add_argument("--fonte", choices=("linkedin", "nerdin"), help="só vagas dessa fonte (passo 2)")
     ap.add_argument("--debug-link", help="testa UMA vaga: salva o HTML e mostra o que foi extraído")
     a = ap.parse_args()
 
@@ -374,7 +387,7 @@ def main():
     if not a.so_descricoes:
         passo_digest(token)
     if not a.sem_descricoes:
-        passo_descricoes(token, max(1, min(a.max, 200)))
+        passo_descricoes(token, max(1, min(a.max, 200)), a.fonte)
     return 0
 
 
