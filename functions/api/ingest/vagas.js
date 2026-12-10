@@ -16,13 +16,12 @@
 //  - descricao ausente    -> preenche (nunca sobrescreve uma descrição existente)
 //  - o resto              -> ignora
 import { iguaisSeguro } from "../../_auth.js";
-import { json, bad } from "../vagas/_lib.js";
+import { json, bad, descricaoTxt } from "../vagas/_lib.js";
 
 const FONTES = ["linkedin", "nerdin"];
 const NICHOS = ["frontend", "web_dev", "pentest", "vibecode"];
 const MAX_LOTE = 100;
 const MAX_BYTES = 1_500_000; // 100 descrições de ~15 KB cabem com folga
-const MAX_DESCRICAO = 20_000;
 const SEM_TITULO = "(sem título)";
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -30,20 +29,6 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const txt = (v, max) => {
   if (v === null || v === undefined) return null;
   const s = String(v).replace(/\s+/g, " ").trim().slice(0, max);
-  return s || null;
-};
-
-// Descrição: texto puro que PRESERVA as quebras de linha (o front mostra com
-// white-space: pre-wrap e textContent, nunca como HTML).
-const descricaoTxt = (v) => {
-  if (v === null || v === undefined) return null;
-  const s = String(v)
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
-    .replace(/\r\n?/g, "\n")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .slice(0, MAX_DESCRICAO);
   return s || null;
 };
 

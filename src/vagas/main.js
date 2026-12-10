@@ -126,9 +126,9 @@ function renderLista(data) {
       const titulo = v.link
         ? `<a href="${esc(v.link)}" target="_blank" rel="noopener noreferrer">${esc(v.titulo)}</a>`
         : esc(v.titulo);
-      const verDesc = v.tem_descricao
-        ? `<br><button type="button" class="ver-desc" data-ver="${esc(v.id)}">Ver descrição</button>`
-        : "";
+      const verDesc = `<br><button type="button" class="ver-desc" data-ver="${esc(v.id)}">${
+        v.tem_descricao ? "Ver descrição" : "Adicionar descrição"
+      }</button>`;
       return `<tr>
         <td data-rotulo="Vaga">${titulo}<br>${empresa}${verDesc}</td>
         <td data-rotulo="Nicho"><span class="nicho-tag">${esc(NICHO[v.nicho] ?? v.nicho ?? "—")}</span></td>
@@ -191,9 +191,58 @@ async function mudarStatus(id, status, sel) {
 
 // --- Detalhe (descrição completa) -----------------------------------------
 // Tudo entra por textContent (nunca innerHTML): a descrição vem de fora e é texto puro.
+let detalheId = null;
+let descricaoAtual = "";
+
+const avisoDetalhe = (msg, erro = false) => {
+  const el = $("d-aviso");
+  el.textContent = msg;
+  el.style.color = erro ? "var(--sol-orange-ink)" : "var(--fg-2)";
+};
+
+// Alterna entre leitura e edição. Em edição, clicar fora NÃO fecha (evita perder o texto).
+function modoEdicao(editando) {
+  $("d-form").hidden = !editando;
+  $("d-desc").hidden = editando;
+  $("d-leitura-acoes").hidden = editando;
+  $("detalhe").setAttribute("closedby", editando ? "closerequest" : "any");
+  if (editando) {
+    $("d-texto").value = descricaoAtual;
+    $("d-texto").focus();
+  }
+}
+
+function mostraDescricao(texto) {
+  descricaoAtual = texto || "";
+  $("d-desc").textContent = descricaoAtual || "Sem descrição ainda.";
+  $("d-editar").textContent = descricaoAtual ? "Editar descrição" : "Adicionar descrição";
+}
+
+async function salvarDescricao(e) {
+  e.preventDefault();
+  try {
+    avisoDetalhe("Salvando…");
+    await api(`/api/vagas/${encodeURIComponent(detalheId)}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ descricao: $("d-texto").value }),
+    });
+    // Relê do servidor: mostra exatamente o que ficou gravado (texto normalizado).
+    const v = await api(`/api/vagas/${encodeURIComponent(detalheId)}`);
+    mostraDescricao(v.descricao);
+    modoEdicao(false);
+    avisoDetalhe("Descrição salva.");
+    carregarLista(); // atualiza o rótulo do botão na tabela
+  } catch (err) {
+    avisoDetalhe(err.message, true);
+  }
+}
+
 async function abrirDetalhe(id) {
   try {
     const v = await api(`/api/vagas/${encodeURIComponent(id)}`);
+    detalheId = v.id;
+    avisoDetalhe("");
     $("d-titulo").textContent = v.titulo;
     $("d-meta").textContent = [v.empresa, v.local, v.publicada_em && `publicada em ${v.publicada_em}`, v.salario]
       .filter(Boolean)
@@ -206,7 +255,8 @@ async function abrirDetalhe(id) {
       a.removeAttribute("href");
       a.hidden = true;
     }
-    $("d-desc").textContent = v.descricao || "Sem descrição disponível.";
+    mostraDescricao(v.descricao);
+    modoEdicao(false);
     $("detalhe").showModal();
     $("detalhe").scrollTop = 0;
   } catch (e) {
@@ -218,6 +268,7 @@ async function abrirDetalhe(id) {
 function fechaAoClicarFora(dialog) {
   if ("closedBy" in HTMLDialogElement.prototype) return;
   const fora = (e) => {
+    if (dialog.getAttribute("closedby") !== "any") return false; // editando: não fecha
     const r = dialog.getBoundingClientRect();
     return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
   };
@@ -270,6 +321,9 @@ function init() {
     if (btn) abrirDetalhe(btn.dataset.ver);
   });
   fechaAoClicarFora($("detalhe"));
+  $("d-editar").addEventListener("click", () => modoEdicao(true));
+  $("d-cancelar").addEventListener("click", () => { modoEdicao(false); avisoDetalhe(""); });
+  $("d-form").addEventListener("submit", salvarDescricao);
 
   carregarStats();
   carregarLista();

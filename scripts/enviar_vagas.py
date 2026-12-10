@@ -6,16 +6,22 @@ Roda DEPOIS do daily_digest.py, no mesmo diretório dele
 
 Passo 1 (sempre)  Envia as vagas que o digest mandou hoje/ontem
                   (data/sent_jobs.json + JSONs do scrape) para POST /api/ingest/vagas.
-Passo 2           Pergunta ao dashboard quais vagas do LinkedIn ainda estão SEM
+Passo 2 (OPCIONAL, desligado por padrão)
+                  Pergunta ao dashboard quais vagas do LinkedIn ainda estão SEM
                   descrição, busca cada uma na página pública de detalhe do LinkedIn
-                  e envia título/empresa/local/descrição. Isso também recupera as
-                  vagas antigas importadas como "(sem título)" (se ainda estiverem no ar).
+                  e envia título/empresa/local/descrição.
+
+                  ⚠ Em 2026-12-10 o LinkedIn respondeu HTTP 429 (página de bloqueio fixa) a
+                  essa página de detalhe, tanto deste servidor quanto de outro IP — não é
+                  excesso de requisições. Por isso o passo 2 NÃO roda por padrão; o cron
+                  usa só o passo 1. As descrições entram à mão, pelo modal do dashboard.
+                  O passo 2 fica aqui para o caso de o bloqueio mudar (ou para a Nerdin).
 
 Uso:
-  python3 enviar_vagas.py                     # passos 1 e 2 (até VAGAS_DESC_MAX, padrão 25)
-  python3 enviar_vagas.py --so-descricoes --max 200    # só o passo 2, em massa
-  python3 enviar_vagas.py --sem-descricoes             # só o passo 1
-  python3 enviar_vagas.py --debug-id 4500439071        # salva o HTML cru para diagnóstico
+  python3 enviar_vagas.py                              # só o passo 1 (é o que o cron roda)
+  python3 enviar_vagas.py --descricoes                 # passos 1 e 2 (até VAGAS_DESC_MAX, padrão 25)
+  python3 enviar_vagas.py --so-descricoes --max 200    # só o passo 2
+  python3 enviar_vagas.py --debug-id 4500439071        # testa a busca de UMA vaga (salva o HTML)
 
 Token: variável VAGAS_INGEST_TOKEN ou linha VAGAS_INGEST_TOKEN=... no .env.digest.
 Nunca imprime o token. Idempotente: pode rodar de novo sem duplicar nem mexer em status/notas.
@@ -304,8 +310,8 @@ def debug_html(vid):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--descricoes", action="store_true", help="roda também o passo 2 (LinkedIn)")
     ap.add_argument("--so-descricoes", action="store_true", help="só o passo 2")
-    ap.add_argument("--sem-descricoes", action="store_true", help="só o passo 1")
     ap.add_argument("--max", type=int, default=DESC_MAX_PADRAO, help="máx. de descrições por execução")
     ap.add_argument("--debug-id", help="salva o HTML cru da vaga e mostra o que o parser extraiu")
     a = ap.parse_args()
@@ -320,7 +326,7 @@ def main():
         return 1
     if not a.so_descricoes:
         passo_digest(token)
-    if not a.sem_descricoes:
+    if a.descricoes or a.so_descricoes:
         passo_descricoes(token, max(1, min(a.max, 200)))
     return 0
 

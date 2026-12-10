@@ -242,6 +242,23 @@ dialog::backdrop {
 .d-meta { margin: 0.75rem 0 0; color: var(--fg-2); font-size: 0.9rem; }
 .d-link { margin: 0.5rem 0 0; font-size: 0.9rem; }
 .d-link a { color: var(--sol-blue); text-decoration: underline; text-underline-offset: 2px; }
+/* display:grid/flex nas classes abaixo vence o [hidden] do navegador — reforça o hidden. */
+#detalhe [hidden] { display: none !important; }
+.d-form { margin-block-start: 1rem; display: grid; gap: 0.5rem; }
+.d-form label { font-size: 0.8rem; font-weight: 600; color: var(--fg-2); }
+.d-form textarea {
+  inline-size: 100%;
+  min-block-size: 14rem;
+  padding: 0.6rem;
+  font: inherit;
+  line-height: 1.5;
+  border: 1px solid var(--line-strong);
+  background: var(--sol-base3);
+  color: var(--fg);
+  resize: vertical;
+}
+.d-acoes { display: flex; gap: 0.5rem; margin-block-start: 0.75rem; flex-wrap: wrap; }
+#detalhe .aviso { margin-block-start: 0.5rem; }
 .d-desc {
   margin-block-start: 1rem;
   white-space: pre-wrap;        /* texto puro: preserva as quebras de linha */

@@ -92,6 +92,19 @@
     <p id="d-meta" class="d-meta"></p>
     <p class="d-link"><a id="d-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Abrir a vaga original ↗</a></p>
     <div id="d-desc" class="d-desc"></div>
+
+    <form id="d-form" class="d-form" hidden>
+      <label for="d-texto">Descrição da vaga (texto puro)</label>
+      <textarea id="d-texto" rows="14" maxlength="20000" spellcheck="false"></textarea>
+      <div class="d-acoes">
+        <button type="submit">Salvar</button>
+        <button type="button" id="d-cancelar">Cancelar</button>
+      </div>
+    </form>
+    <div class="d-acoes" id="d-leitura-acoes">
+      <button type="button" id="d-editar">Editar descrição</button>
+    </div>
+    <output id="d-aviso" class="aviso" role="status" aria-live="polite"></output>
   </dialog>
 </body>
 </html>

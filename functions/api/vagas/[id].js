@@ -1,6 +1,6 @@
 // PATCH /api/vagas/:id — muda status e/ou notas.
 // Grava um evento em `eventos` quando o status muda e atualiza atualizada_em.
-import { STATUSES, json, bad } from "./_lib.js";
+import { STATUSES, MAX_DESCRICAO, descricaoTxt, json, bad } from "./_lib.js";
 
 // GET /api/vagas/:id — detalhe completo (inclui a descricao).
 export async function onRequestGet({ env, params }) {
@@ -21,12 +21,19 @@ export async function onRequestPatch({ request, env, params }) {
     return bad("JSON invalido");
   }
 
-  const { status, notas, nota } = body ?? {};
-  if (status === undefined && notas === undefined) {
-    return bad("Nada para atualizar (envie status e/ou notas)");
+  const { status, notas, nota, descricao } = body ?? {};
+  if (status === undefined && notas === undefined && descricao === undefined) {
+    return bad("Nada para atualizar (envie status, notas e/ou descricao)");
   }
   if (status !== undefined && !STATUSES.includes(status)) {
     return bad("Status invalido");
+  }
+  // Descrição colada à mão pelo usuário (texto puro). null/"" limpa o campo.
+  if (descricao !== undefined && descricao !== null && typeof descricao !== "string") {
+    return bad("descricao deve ser texto");
+  }
+  if (typeof descricao === "string" && descricao.length > MAX_DESCRICAO) {
+    return bad(`Descricao muito longa (maximo ${MAX_DESCRICAO} caracteres)`, 413);
   }
 
   const atual = await env.DB.prepare("SELECT status FROM vagas WHERE id = ?")
@@ -40,6 +47,7 @@ export async function onRequestPatch({ request, env, params }) {
   const binds = [agora];
   if (status !== undefined) { sets.push("status = ?"); binds.push(status); }
   if (notas !== undefined) { sets.push("notas = ?"); binds.push(notas); }
+  if (descricao !== undefined) { sets.push("descricao = ?"); binds.push(descricaoTxt(descricao)); }
   binds.push(id);
 
   const stmts = [
