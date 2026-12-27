@@ -45,12 +45,12 @@ index.html                          conteúdo estático (pt-BR) + sprite SVG (lo
 src/main.js                         orquestra a ordem dos ScrollTriggers
 src/styles/                         tokens → base → chrome (nav, preloader…) → sections → contexts (alto contraste e impressão)
 src/js/                             um módulo por efeito (preloader, scroll, hero, marquee, work, …)
-public/videos/                      vídeo do Orto Clinic (1280×720 · 37 s · 2,3 MB) + pôster WebP
+public/videos/                      vídeos do Orto Clinic (37 s · 2,3 MB) e do Task Eagle Eye (62 s · WebM 2,4 MB + MP4 3,1 MB), 1280×720, + pôsteres WebP
 public/curriculo-marcio-felix.pdf   currículo v2.1, baixável no Contato (relativo: funciona em subpasta)
 public/work/                        capturas (JPG 1440×810) dos outros 3 projetos de Trabalhos
 public/_headers                     cabeçalhos HTTP do Cloudflare Pages (CSP, X-Frame-Options, …)
 public/og.png · favicon.svg · …     identidade própria (não vêm de CDN de terceiros)
-media-src/                          matriz do vídeo em 1920×1080 (fora do build: não é publicada)
+media-src/                          matrizes dos vídeos em 1920×1080 (fora do build: não são publicadas)
 scripts/                            check-contrast.mjs · check-budget.mjs
 scripts/brand/og.html               fonte da imagem de compartilhamento (public/og.png)
 ```
@@ -101,7 +101,7 @@ O menu mobile é um `<dialog>` modal nativo e, em telas baixas (`max-height: 32r
 
 - **"Agendar call"** aponta para o WhatsApp, o canal definitivo confirmado (mesma conversa do botão flutuante, com mensagem pré-preenchida). O link do site antigo (`cal.com/muradov.design/intro/`) é o calendário do autor do template e **não foi copiado**.
 - **Depoimentos:** os 4 do template foram removidos (não eram do Marcio). A seção continua no código e **fica oculta enquanto vazia**. Para publicar um real, copie o modelo comentado dentro de `<ul class="testi__track">` em `index.html` para fora do comentário e preencha (foto opcional, em `public/depoimentos/`). Só com o cliente tendo escrito e autorizado.
-- **Trabalhos** tem 4 projetos: Orto Clinic (vídeo) e três sites seus (capturas estáticas em `public/work/`, tiradas em 2026-11-03: refaça se os sites mudarem). Os nomes vêm do `<title>` de cada página e as etiquetas só dizem o que foi verificado (hospedagem e stack lidas do próprio site); renomeie à vontade em `index.html`.
+- **Trabalhos** tem 5 projetos: Task Eagle Eye e Orto Clinic (vídeo) e três sites seus (capturas estáticas em `public/work/`, tiradas em 2026-11-03: refaça se os sites mudarem). Os nomes vêm do `<title>` de cada página e as etiquetas só dizem o que foi verificado (hospedagem e stack lidas do próprio site); renomeie à vontade em `index.html`.
 - O card **FelixBR** aponta para `portifolio.felixbr.org`, que é o domínio deste mesmo portfólio: quando este redesign for publicado lá, o card passa a apontar para si mesmo.
 - **Currículo:** o PDF em `public/` ainda traz o e-mail `felixskmarcio@gmail.com` e o LinkedIn `/in/felixskmarcio`, que o dono disse **não** serem os certos (os do site são `felixskmarcio2@gmail.com` e `/in/marcio-eduardo-felixbr-0010a530/`; o telefone do PDF está certo e é o que o WhatsApp do site usa). **Regere o PDF com esses dois dados antes de publicar.** A seção Sobre tem a "ficha" (experiência, formação, certificações) com dados do currículo v2.1; "Empresa de telecom" está sem o nome da empresa de propósito (o currículo nomeia a empresa).
 - Textos do rodapé traduzidos (única exceção permitida): "Vamos ver se somos um bom match numa call de 15 min" / "Agendar uma call".

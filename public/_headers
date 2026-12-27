@@ -18,7 +18,7 @@
 #                                     Injeção de CSS é baixo risco; a proteção forte fica no script-src.
 #   - font-src cdn.prod...         -> as 3 fontes PP Telegraf/Fraktion (CDN do Webflow).
 #   - img-src data:                -> um SVG embutido via data: no CSS.
-#   - media-src 'self'             -> vídeo do Orto Clinic.
+#   - media-src 'self'             -> vídeos de Trabalhos (Task Eagle Eye e Orto Clinic).
 #   NÃO ativei require-trusted-types-for: o GSAP (SplitText) escreve em innerHTML e quebraria.
 
 /*
